@@ -149,8 +149,8 @@ function OriginalRequestPanel({
     <section className="rounded-lg border border-[rgba(232,220,196,0.45)] bg-sand p-6 text-canvas shadow-[0_18px_40px_-18px_rgba(10,22,15,0.55)] sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-base font-semibold">
-            Original request
+          <h2 className="font-display text-xl font-semibold">
+            ORIGINAL REQUEST
           </h2>
           <p className="mt-1 text-xs text-canvas/75">
             Displayed locally. Only the redacted version was sent for analysis.
@@ -159,7 +159,7 @@ function OriginalRequestPanel({
         <div className="flex flex-wrap gap-1.5">
           {redactionCount > 0 && (
             <span className="rounded-sm bg-accent px-2 py-1 text-xs font-semibold text-white">
-              {redactionCount} {redactionCount === 1 ? 'item' : 'items'} redacted
+              {redactionCount} {redactionCount === 1 ? 'item' : 'items'} masked
               locally
             </span>
           )}
@@ -171,6 +171,12 @@ function OriginalRequestPanel({
           )}
         </div>
       </div>
+      {redactionCount > 0 && (
+        <p className="mt-2 text-sm leading-relaxed text-canvas/75">
+          Email addresses, phone numbers, and common access tokens are masked
+          to reduce exposure before analysis.
+        </p>
+      )}
 
       <div className="mt-4 min-h-36 whitespace-pre-wrap break-words rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4 text-sm leading-relaxed text-canvas">
         {safeOriginalText

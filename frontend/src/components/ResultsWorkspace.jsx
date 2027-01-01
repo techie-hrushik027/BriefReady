@@ -6,10 +6,10 @@ import RewritesQuestionsTab from './RewritesQuestionsTab.jsx'
 import TermGuideModal from './TermGuideModal.jsx'
 
 const TABS = [
-  { id: 'requirements', label: 'Requirements' },
-  { id: 'editable', label: 'Editable Brief' },
-  { id: 'rewrites', label: 'Rewrites & Questions' },
-  { id: 'helpers', label: 'Helpers' },
+  { id: 'requirements', label: 'REQUIREMENTS' },
+  { id: 'editable', label: 'EDITABLE BRIEF' },
+  { id: 'rewrites', label: 'REWRITES & QUESTIONS' },
+  { id: 'helpers', label: 'HELPERS' },
 ]
 
 function ResultsSkeleton() {
@@ -77,10 +77,10 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-canvas/70">
-            Brief analysis
+            ANALYSIS RESULTS
           </p>
           <h2 className="mt-1 font-display text-xl font-semibold">
-            Results workspace
+            RESULTS WORKSPACE
           </h2>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -91,7 +91,7 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
               aria-haspopup="dialog"
               className="relative z-10 cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
             >
-              Term Guide
+              TERM GUIDE
             </button>
           )}
           <span
@@ -102,10 +102,10 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
             }`}
           >
             {isLoading
-              ? 'Analyzing'
+              ? 'ANALYZING'
               : hasData
-                ? 'Analysis ready'
-                : 'Waiting for input'}
+                ? 'ANALYSIS READY'
+                : 'WAITING FOR INPUT'}
           </span>
         </div>
       </div>

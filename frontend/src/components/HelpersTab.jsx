@@ -5,36 +5,57 @@ const MAKE_BUY_FACTORS = [
     id: 'strategic',
     title: 'Strategic Value',
     question: 'Is this component critical to our core competency?',
+    makeWhenYes: true,
+    yesPath: 'Core competency favors in-house',
+    noPath: 'Not core competency',
   },
   {
     id: 'cost',
     title: 'Cost Analysis',
-    question: 'Which option is more economical over the short and long term?',
+    question: 'Is building in-house more economical over the short and long term?',
+    makeWhenYes: true,
+    yesPath: 'In-house is more economical',
+    noPath: 'Buying is more economical',
   },
   {
     id: 'schedule',
     title: 'Schedule Impact',
-    question: 'Can it be built in-house on time, or is buying faster?',
+    question: 'Can the team build it in-house within the required schedule?',
+    makeWhenYes: true,
+    yesPath: 'In-house can meet the schedule',
+    noPath: 'Buying better fits the schedule',
   },
   {
     id: 'expertise',
     title: 'Expertise and Skills',
-    question: 'Does the team have the required skills in-house?',
+    question: 'Does the team have the required expertise in-house?',
+    makeWhenYes: true,
+    yesPath: 'Required expertise is available in-house',
+    noPath: 'Buying reduces the skills gap',
   },
   {
     id: 'capacity',
     title: 'Capacity',
-    question: 'Are enough people and resources available internally?',
+    question: 'Is enough manpower and capacity available internally?',
+    makeWhenYes: true,
+    yesPath: 'Internal capacity is available',
+    noPath: 'Buying reduces the capacity risk',
   },
   {
     id: 'quality',
     title: 'Quality and Security',
-    question: 'Which option better meets quality, reliability, and security needs?',
+    question: 'Can the in-house option meet quality, reliability, and security needs?',
+    makeWhenYes: true,
+    yesPath: 'In-house can meet quality and security needs',
+    noPath: 'Third-party option better meets quality or security needs',
   },
   {
     id: 'vendor',
     title: 'Vendor Reliability and Confidentiality',
-    question: 'Is a potential vendor trustworthy with acceptable IP and data risk?',
+    question: 'Is the vendor trustworthy with acceptable IP and data risk?',
+    makeWhenYes: false,
+    yesPath: 'Vendor meets trust and confidentiality needs',
+    noPath: 'Vendor risk favors in-house',
   },
 ]
 
@@ -69,8 +90,59 @@ const GENERAL_SYSTEM_CHARACTERISTICS = [
   'Facilitate change',
 ]
 
-function createNeutralAnswers() {
-  return Object.fromEntries(MAKE_BUY_FACTORS.map(({ id }) => [id, 'Neutral']))
+const DATA_ENTITY_TERMS = [
+  'user',
+  'client',
+  'customer',
+  'account',
+  'profile',
+  'product',
+  'inventory',
+  'order',
+  'booking',
+  'appointment',
+  'invoice',
+  'payment',
+  'menu',
+  'request',
+  'project',
+  'report',
+  'file',
+  'document',
+  'message',
+  'task',
+  'event',
+  'subscription',
+  'shipment',
+]
+
+const INTEGRATION_TERMS = [
+  'external api',
+  'api integration',
+  'third-party',
+  'third party',
+  'payment gateway',
+  'payment provider',
+  'shipping provider',
+  'external service',
+  'vendor integration',
+  'crm',
+]
+
+function createAnswers() {
+  return Object.fromEntries(MAKE_BUY_FACTORS.map(({ id }) => [id, null]))
+}
+
+function createEvaluation() {
+  return { answers: createAnswers(), step: 0, completed: false, override: '' }
+}
+
+function createManualCounts() {
+  return Object.fromEntries(
+    FUNCTION_POINT_TYPES.flatMap(({ id }) =>
+      COMPLEXITY_LEVELS.map((level) => [`${id}-${level}`, 0]),
+    ),
+  )
 }
 
 function createHelperState(data, resetKey) {
@@ -80,74 +152,74 @@ function createHelperState(data, resetKey) {
   return {
     data,
     resetKey,
-    evaluations: makeVsBuy.map(() => ({
-      answers: createNeutralAnswers(),
-      override: null,
-    })),
-    counts: Object.fromEntries(
-      FUNCTION_POINT_TYPES.flatMap(({ id }) =>
-        COMPLEXITY_LEVELS.map((level) => [`${id}-${level}`, 0]),
-      ),
+    evaluations: makeVsBuy.map(createEvaluation),
+    manualCounts: createManualCounts(),
+    gscScores: GENERAL_SYSTEM_CHARACTERISTICS.map(() => 0),
+    manualMode: false,
+    manualStep: 0,
+    gscStep: 0,
+  }
+}
+
+function getConfirmedText(item) {
+  return `${item.statement || ''} ${item.source_quote || ''}`.trim().toLowerCase()
+}
+
+function inferTransactionType(item) {
+  const text = getConfirmedText(item)
+  if (/\b(search|find|filter|look up|lookup|browse|check|query)\b/.test(text)) {
+    return 'EQ'
+  }
+  if (/\b(display|show|view|report|export|download|notify|generate|send|print)\b/.test(text)) {
+    return 'EO'
+  }
+  return 'EI'
+}
+
+function estimateAutomaticCounts(confirmed) {
+  const counts = { EI: 0, EO: 0, EQ: 0, ILF: 0, EIF: 0 }
+  const entities = new Set()
+  const integrations = new Set()
+
+  for (const item of confirmed) {
+    if (
+      item.req_type === 'NFR' ||
+      ['Constraint', 'Date', 'Responsibility'].includes(item.category)
+    ) {
+      continue
+    }
+
+    const text = getConfirmedText(item)
+    counts[inferTransactionType(item)] += 1
+    for (const term of DATA_ENTITY_TERMS) {
+      if (new RegExp(`\\b${term}s?\\b`, 'i').test(text)) {
+        entities.add(term)
+      }
+    }
+    for (const term of INTEGRATION_TERMS) {
+      if (text.includes(term)) {
+        integrations.add(term)
+      }
+    }
+  }
+
+  counts.ILF = entities.size
+  counts.EIF = integrations.size
+  return counts
+}
+
+function expandCountsByAverage(estimatedCounts) {
+  return Object.fromEntries(
+    FUNCTION_POINT_TYPES.flatMap(({ id }) =>
+      COMPLEXITY_LEVELS.map((level) => [
+        `${id}-${level}`,
+        level === 'Average' ? estimatedCounts[id] : 0,
+      ]),
     ),
-    scores: GENERAL_SYSTEM_CHARACTERISTICS.map(() => 0),
-  }
+  )
 }
 
-function summarizeMakeBuy(item, evaluation = {}) {
-  const answers = evaluation.answers || createNeutralAnswers()
-  const makeCount = Object.values(answers).filter((answer) => answer === 'Make').length
-  const buyCount = Object.values(answers).filter((answer) => answer === 'Buy').length
-  const neutralCount = Object.values(answers).filter(
-    (answer) => answer === 'Neutral',
-  ).length
-  const tieBreak = item.recommendation === 'Make' ? 'Make' : 'Buy'
-  const recommendation =
-    makeCount > buyCount
-      ? 'Make'
-      : buyCount > makeCount
-        ? 'Buy'
-        : tieBreak
-  const finalDecision = evaluation.override || recommendation
-  const strategicPath =
-    answers.strategic === 'Make'
-      ? 'Core competency favors in-house'
-      : answers.strategic === 'Buy'
-        ? 'Not core competency'
-        : 'Core competency fit unresolved'
-  const supportingFactors = MAKE_BUY_FACTORS.filter(
-    ({ id }) =>
-      id !== 'strategic' && id !== 'vendor' && answers[id] === recommendation,
-  ).map(({ title }) => title)
-  const supportingPath = supportingFactors.length
-    ? `Factors favor ${recommendation.toLowerCase()}: ${supportingFactors.join(', ')}`
-    : 'No non-strategic factor currently favors the recommendation'
-  const vendorPath =
-    answers.vendor === 'Buy'
-      ? 'Vendor meets trust and confidentiality needs'
-      : answers.vendor === 'Make'
-        ? 'Vendor trust or confidentiality risk favors in-house'
-        : 'Vendor trust and confidentiality need review'
-  const path = [
-    strategicPath,
-    supportingPath,
-    vendorPath,
-    evaluation.override
-      ? `Recommendation: ${recommendation}; manual override: ${finalDecision}`
-      : `Decision: ${finalDecision}`,
-  ].join(' → ')
-
-  return {
-    makeCount,
-    buyCount,
-    neutralCount,
-    recommendation,
-    finalDecision,
-    isOverridden: Boolean(evaluation.override),
-    path,
-  }
-}
-
-function countForLevel(counts, typeId, level) {
+function countAtLevel(counts, typeId, level) {
   return Number(counts[`${typeId}-${level}`]) || 0
 }
 
@@ -157,20 +229,51 @@ function calculateFunctionPoints(counts, scores) {
       total +
       COMPLEXITY_LEVELS.reduce(
         (subtotal, level) =>
-          subtotal + countForLevel(counts, id, level) * weights[level],
+          subtotal + countAtLevel(counts, id, level) * weights[level],
         0,
       ),
     0,
   )
-  const totalGsc = scores.reduce((total, score) => total + score, 0)
-  const caf = 0.65 + 0.01 * totalGsc
-  return { ufp, totalGsc, caf, fp: ufp * caf }
+  const sumFi = scores.reduce((total, score) => total + score, 0)
+  const caf = 0.65 + 0.01 * sumFi
+  return { ufp, sumFi, caf, fp: ufp * caf }
+}
+
+function getMakeBuyResult(evaluation) {
+  const answers = evaluation.answers
+  const votes = MAKE_BUY_FACTORS.map((factor) => {
+    const yes = answers[factor.id] === 'Yes'
+    return yes === factor.makeWhenYes ? 'Make' : 'Buy'
+  })
+  const makeCount = votes.filter((vote) => vote === 'Make').length
+  const buyCount = votes.length - makeCount
+  const recommendation = makeCount > buyCount ? 'Make' : 'Buy'
+  const finalDecision = evaluation.override || recommendation
+  const path = MAKE_BUY_FACTORS.map((factor) =>
+    answers[factor.id] === 'Yes' ? factor.yesPath : factor.noPath,
+  )
+  path.push(
+    evaluation.override
+      ? `Recommendation: ${recommendation}; manual override: ${finalDecision}`
+      : `Decision: ${finalDecision}`,
+  )
+
+  return { makeCount, buyCount, recommendation, finalDecision, path }
+}
+
+function formatDecision(decision) {
+  return decision === 'Make' ? 'MAKE (In-House)' : 'BUY (Third-Party)'
+}
+
+function getComponentName(item, index) {
+  return item?.item || item?.requirement || `Component ${index + 1}`
 }
 
 function HelpersTab({ data, resetKey }) {
   const [helperState, setHelperState] = useState(() =>
     createHelperState(data, resetKey),
   )
+  const [selectedComponentIndex, setSelectedComponentIndex] = useState(0)
   const [activeTab, setActiveTab] = useState('make-buy')
   const [copyState, setCopyState] = useState({ area: '', message: '' })
   const copyTimeout = useRef(null)
@@ -181,8 +284,25 @@ function HelpersTab({ data, resetKey }) {
       : createHelperState(data, resetKey)
   const helpers = data.expert_helpers || {}
   const makeVsBuy = Array.isArray(helpers.make_vs_buy) ? helpers.make_vs_buy : []
+  const confirmed = Array.isArray(data.confirmed) ? data.confirmed : []
   const roughFp = helpers.rough_fp || {}
-  const functionPoints = calculateFunctionPoints(current.counts, current.scores)
+  const selectedIndex = Math.min(
+    selectedComponentIndex,
+    Math.max(0, makeVsBuy.length - 1),
+  )
+  const selectedItem = makeVsBuy[selectedIndex]
+  const componentName = getComponentName(selectedItem, selectedIndex)
+  const evaluation = current.evaluations[selectedIndex] || createEvaluation()
+  const selectedFactor = MAKE_BUY_FACTORS[evaluation.step]
+  const answersComplete = MAKE_BUY_FACTORS.every(
+    ({ id }) => evaluation.answers[id] === 'Yes' || evaluation.answers[id] === 'No',
+  )
+  const makeBuyResult = answersComplete ? getMakeBuyResult(evaluation) : null
+  const estimatedCounts = estimateAutomaticCounts(confirmed)
+  const automaticCounts = expandCountsByAverage(estimatedCounts)
+  const automaticScores = GENERAL_SYSTEM_CHARACTERISTICS.map(() => 0)
+  const automaticResult = calculateFunctionPoints(automaticCounts, automaticScores)
+  const manualResult = calculateFunctionPoints(current.manualCounts, current.gscScores)
 
   useEffect(
     () => () => {
@@ -195,87 +315,117 @@ function HelpersTab({ data, resetKey }) {
     setHelperState({ ...nextState, data, resetKey })
   }
 
-  function updateFactorAnswer(index, factorId, answer) {
+  function updateEvaluation(index, update) {
     const evaluations = [...current.evaluations]
-    const evaluation = evaluations[index] || {
-      answers: createNeutralAnswers(),
-      override: null,
-    }
     evaluations[index] = {
-      ...evaluation,
+      ...(evaluations[index] || createEvaluation()),
+      ...update,
+    }
+    updateState({ ...current, evaluations })
+  }
+
+  function updateAnswer(factorId, answer) {
+    updateEvaluation(selectedIndex, {
       answers: { ...evaluation.answers, [factorId]: answer },
-    }
-    updateState({ ...current, evaluations })
+      completed: false,
+    })
   }
 
-  function updateDecisionOverride(index, override) {
-    const evaluations = [...current.evaluations]
-    const evaluation = evaluations[index] || {
-      answers: createNeutralAnswers(),
-      override: null,
+  function moveMakeBuyStep(direction) {
+    if (evaluation.step === MAKE_BUY_FACTORS.length - 1 && direction > 0) {
+      updateEvaluation(selectedIndex, { completed: true })
+      return
     }
-    evaluations[index] = { ...evaluation, override }
-    updateState({ ...current, evaluations })
+    updateEvaluation(selectedIndex, {
+      step: Math.max(
+        0,
+        Math.min(MAKE_BUY_FACTORS.length - 1, evaluation.step + direction),
+      ),
+      completed: false,
+    })
   }
 
-  function updateCount(key, value) {
+  function moveManualStep(direction) {
+    if (current.manualStep === 1) {
+      const nextGscStep = current.gscStep + direction
+      if (nextGscStep < 0) {
+        updateState({ ...current, manualStep: 0, gscStep: 0 })
+      } else if (nextGscStep >= GENERAL_SYSTEM_CHARACTERISTICS.length) {
+        updateState({
+          ...current,
+          manualStep: 2,
+          gscStep: 0,
+        })
+      } else {
+        updateState({ ...current, gscStep: nextGscStep })
+      }
+      return
+    }
+
+    updateState({
+      ...current,
+      manualStep: Math.max(0, Math.min(2, current.manualStep + direction)),
+      gscStep: 0,
+    })
+  }
+
+  function updateManualCount(key, value) {
     const count = Math.max(0, Math.floor(Number(value) || 0))
-    updateState({ ...current, counts: { ...current.counts, [key]: count } })
+    updateState({
+      ...current,
+      manualCounts: { ...current.manualCounts, [key]: count },
+    })
   }
 
-  function updateScore(index, value) {
-    const scores = [...current.scores]
-    scores[index] = Number(value)
-    updateState({ ...current, scores })
+  function updateGscScore(index, value) {
+    const gscScores = [...current.gscScores]
+    gscScores[index] = Number(value)
+    updateState({ ...current, gscScores })
   }
 
-  function functionPointPlainText() {
+  function copyMakeBuySummary() {
+    if (!selectedItem || !makeBuyResult) {
+      return ''
+    }
     return [
-      'Function Point Calculation',
+      selectedItem.item,
+      `Recommendation: ${formatDecision(makeBuyResult.recommendation)}`,
+      `Final decision: ${formatDecision(makeBuyResult.finalDecision)}${evaluation.override ? ' (manual override)' : ''}`,
+      `Factor breakdown: ${makeBuyResult.makeCount} Make vs ${makeBuyResult.buyCount} Buy`,
+      `Decision-tree path: ${makeBuyResult.path.join(' -> ')}`,
+      ...MAKE_BUY_FACTORS.map(
+        ({ id, title, question }) =>
+          `${title}: ${question} Answer: ${evaluation.answers[id]}`,
+      ),
+      selectedItem.reason || '',
+    ]
+      .filter(Boolean)
+      .join('\n')
+  }
+
+  function createFpText(result, counts, scores) {
+    return [
+      'Function Point calculation',
       ...FUNCTION_POINT_TYPES.map(({ id, label, weights }) => {
-        const details = COMPLEXITY_LEVELS.map((level) => {
-          const count = countForLevel(current.counts, id, level)
+        const breakdown = COMPLEXITY_LEVELS.map((level) => {
+          const count = countAtLevel(counts, id, level)
           return `${level}: ${count} × ${weights[level]} = ${count * weights[level]}`
         })
-        return `${label}: ${details.join('; ')}`
+        return `${label}: ${breakdown.join('; ')}`
       }),
-      `UFP = ${functionPoints.ufp}`,
-      `∑fi = ${functionPoints.totalGsc}`,
-      `CAF = 0.65 + (0.01 × ${functionPoints.totalGsc}) = ${functionPoints.caf.toFixed(2)}`,
-      `Final FP = UFP × CAF = ${functionPoints.fp.toFixed(2)}`,
+      `UFP = ${result.ufp}`,
+      `sum(fi) = ${result.sumFi}`,
+      `CAF = 0.65 + 0.01 * sum(fi) = ${result.caf.toFixed(2)}`,
+      `FP = UFP * CAF = ${result.fp.toFixed(2)}`,
       '',
       'General System Characteristics',
       ...GENERAL_SYSTEM_CHARACTERISTICS.map(
-        (name, index) => `${name}: ${current.scores[index]}`,
+        (name, index) => `${name}: ${scores[index]}`,
       ),
     ].join('\n')
   }
 
-  function makeBuyPlainText() {
-    return makeVsBuy
-      .map((item, index) => {
-        const evaluation = current.evaluations[index]
-        const answers = evaluation?.answers || createNeutralAnswers()
-        const summary = summarizeMakeBuy(item, evaluation)
-        return [
-          item.item,
-          `Recommendation: ${summary.recommendation === 'Make' ? 'MAKE (In-House)' : 'BUY (Third-Party)'}`,
-          `Final decision: ${summary.finalDecision === 'Make' ? 'MAKE (In-House)' : 'BUY (Third-Party)'}${summary.isOverridden ? ' (manual override)' : ''}`,
-          `Factor breakdown: ${summary.buyCount} Buy vs ${summary.makeCount} Make, ${summary.neutralCount} Neutral`,
-          `Decision tree path: ${summary.path}`,
-          ...MAKE_BUY_FACTORS.map(
-            ({ id, title, question }) =>
-              `${title}: ${question} Answer: ${answers[id] || 'Neutral'}`,
-          ),
-          item.reason || '',
-        ]
-          .filter(Boolean)
-          .join('\n')
-      })
-      .join('\n\n')
-  }
-
-  async function copyPlainText(area, text) {
+  async function copyText(area, text) {
     window.clearTimeout(copyTimeout.current)
     if (!navigator.clipboard?.writeText) {
       setCopyState({
@@ -289,7 +439,7 @@ function HelpersTab({ data, resetKey }) {
       setCopyState({ area, message: 'Copied!' })
       copyTimeout.current = window.setTimeout(() => {
         setCopyState((currentCopy) =>
-          currentCopy.area === area ? { area, message: '' } : currentCopy,
+          currentCopy.area === area ? { area: '', message: '' } : currentCopy,
         )
       }, 2000)
     } catch {
@@ -318,6 +468,8 @@ function HelpersTab({ data, resetKey }) {
     tabRefs.current[nextIndex]?.focus()
   }
 
+  const autoText = createFpText(automaticResult, automaticCounts, automaticScores)
+
   return (
     <div className="space-y-6">
       <section
@@ -328,7 +480,7 @@ function HelpersTab({ data, resetKey }) {
           id="expert-helpers-heading"
           className="font-display text-lg font-semibold text-canvas"
         >
-          Expert Helpers
+          EXPERT HELPERS
         </h3>
         <p className="mt-2 text-base font-semibold text-canvas">
           Suggested SDLC model: {helpers.sdlc_suggestion?.model || 'Not provided'}
@@ -368,7 +520,7 @@ function HelpersTab({ data, resetKey }) {
         ))}
       </div>
 
-      <div
+      <section
         id="helper-panel-make-buy"
         role="tabpanel"
         aria-labelledby="helper-tab-make-buy"
@@ -377,159 +529,180 @@ function HelpersTab({ data, resetKey }) {
         className="space-y-4 pt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h4 className="font-display text-lg font-semibold text-canvas">
-            Make-or-Buy Evaluation
+          <h4 className="font-display text-xl font-semibold text-canvas">
+            MAKE-OR-BUY
           </h4>
-          <button
-            type="button"
-            onClick={() => copyPlainText('make-buy', makeBuyPlainText())}
-            disabled={makeVsBuy.length === 0}
-            className="cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            Copy decision summary
-          </button>
+          {makeVsBuy.length > 1 && (
+            <label className="flex items-center gap-2 text-sm font-medium text-canvas">
+              Select component
+              <select
+                value={selectedIndex}
+                onChange={(event) => {
+                  setSelectedComponentIndex(Number(event.target.value))
+                }}
+                className="cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] bg-[#F5EFE2] px-4 py-2 text-sm text-canvas"
+              >
+                {makeVsBuy.map((item, index) => (
+                  <option key={item.req_id || index} value={index}>
+                    {getComponentName(item, index)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
-        <p className="text-base leading-relaxed text-canvas/75">
-          For each factor, select which option it favors. Neutral means the
-          factor is balanced or still unknown. Ties use the expert suggestion,
-          then default to Buy if no suggestion is available.
-        </p>
-        {copyState.area === 'make-buy' && copyState.message && (
-          <p role="status" aria-live="polite" className="text-base text-canvas/80">
-            {copyState.message}
-          </p>
-        )}
         {makeVsBuy.length === 0 ? (
-          <p className="text-base text-canvas/75">
-            No make or buy suggestions were returned.
+          <p className="rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4 text-base text-canvas/75">
+            No component recommendations were returned.
           </p>
         ) : (
-          <ul className="space-y-4">
-            {makeVsBuy.map((item, index) => {
-              const evaluation = current.evaluations[index] || {
-                answers: createNeutralAnswers(),
-                override: null,
-              }
-              const answers = evaluation.answers || createNeutralAnswers()
-              const summary = summarizeMakeBuy(item, evaluation)
-              const overrideOptions = [
-                { label: 'Use recommendation', value: null },
-                { label: 'Override: MAKE', value: 'Make' },
-                { label: 'Override: BUY', value: 'Buy' },
-              ]
+          <>
+            <p className="rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4 text-base leading-relaxed text-canvas">
+              <span className="micro-label text-canvas/70">
+                COMPONENT UNDER REVIEW
+              </span>
+              <span className="mt-2 block font-display text-lg font-semibold">
+                {componentName}
+              </span>
+            </p>
+            <div className="flex items-center justify-between gap-4">
+              <p className="text-sm font-semibold text-canvas">
+                FACTOR {evaluation.step + 1} OF {MAKE_BUY_FACTORS.length}
+              </p>
+              <div
+                role="progressbar"
+                aria-label="Make-or-Buy evaluation progress"
+                aria-valuemin={1}
+                aria-valuemax={MAKE_BUY_FACTORS.length}
+                aria-valuenow={evaluation.step + 1}
+                className="h-2 w-2/3 overflow-hidden rounded-full bg-[rgba(31,61,43,0.14)]"
+              >
+                <span
+                  className="block h-full rounded-full bg-accent transition-[width] duration-200"
+                  style={{
+                    width: `${((evaluation.step + 1) / MAKE_BUY_FACTORS.length) * 100}%`,
+                  }}
+                />
+              </div>
+            </div>
 
-              return (
-                <li
-                  key={item.req_id || `make-buy-${index}`}
-                  className="interactive-card space-y-4 rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div>
-                      <p className="text-base font-semibold text-canvas">
-                        {item.item}
-                      </p>
-                      <p className="mt-2 text-base leading-relaxed text-canvas/80">
-                        {item.reason || 'No additional rationale provided.'}
-                      </p>
-                    </div>
-                    <div className="rounded-sm border border-[rgba(31,61,43,0.14)] bg-sand p-4">
-                      <p className="text-base font-semibold text-canvas">
-                        Recommendation:{' '}
-                        {summary.recommendation === 'Make'
-                          ? 'MAKE (In-House)'
-                          : 'BUY (Third-Party)'}
-                      </p>
-                      <p className="mt-2 text-base font-semibold text-canvas">
-                        Final decision:{' '}
-                        {summary.finalDecision === 'Make'
-                          ? 'MAKE (In-House)'
-                          : 'BUY (Third-Party)'}
-                        {summary.isOverridden ? ' (manual override)' : ''}
-                      </p>
-                      <p className="mt-2 text-sm text-canvas/75">
-                        Factor breakdown: {summary.buyCount} Buy vs {summary.makeCount} Make, {summary.neutralCount} Neutral
-                      </p>
-                      <p className="mt-2 text-base leading-relaxed text-canvas/80">
-                        <span className="font-semibold">Decision tree path:</span>{' '}
-                        {summary.path}
-                      </p>
-                    </div>
-                  </div>
+            <article
+              key={`${selectedIndex}-${selectedFactor.id}`}
+              className="analysis-result-card interactive-card rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-6"
+            >
+              <p className="micro-label text-canvas/70">
+                COMPONENT: {componentName}
+              </p>
+              <p className="micro-label text-canvas/70">
+                {selectedFactor.title}
+              </p>
+              <h5 className="mt-4 font-display text-xl font-semibold text-canvas">
+                {selectedFactor.question}
+              </h5>
+              <p className="mt-2 text-base leading-relaxed text-canvas/75">
+                Choose Yes or No based on the information available.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-4">
+                {['Yes', 'No'].map((answer) => (
+                  <button
+                    key={answer}
+                    type="button"
+                    aria-pressed={evaluation.answers[selectedFactor.id] === answer}
+                    onClick={() => updateAnswer(selectedFactor.id, answer)}
+                    className={`cursor-pointer rounded-sm border px-6 py-4 text-base font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 ${
+                      evaluation.answers[selectedFactor.id] === answer
+                        ? 'border-accent bg-accent text-white'
+                        : 'border-[rgba(31,61,43,0.2)] bg-sand text-canvas hover:bg-[#F5EFE2]'
+                    }`}
+                  >
+                    {answer}
+                  </button>
+                ))}
+              </div>
+            </article>
 
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {MAKE_BUY_FACTORS.map((factor) => (
-                      <fieldset
-                        key={factor.id}
-                        className="rounded-sm border border-[rgba(31,61,43,0.14)] p-4"
-                      >
-                        <legend className="px-2 text-sm font-semibold text-canvas">
-                          {factor.title}
-                        </legend>
-                        <p className="text-base leading-relaxed text-canvas/80">
-                          {factor.question}
-                        </p>
-                        <div
-                          role="group"
-                          aria-label={`${factor.title} preference`}
-                          className="mt-4 flex flex-wrap gap-2"
-                        >
-                          {['Make', 'Buy', 'Neutral'].map((answer) => (
-                            <button
-                              key={answer}
-                              type="button"
-                              aria-pressed={answers[factor.id] === answer}
-                              onClick={() =>
-                                updateFactorAnswer(index, factor.id, answer)
-                              }
-                              className={`cursor-pointer rounded-sm border px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 ${
-                                answers[factor.id] === answer
-                                  ? 'border-accent bg-accent text-white'
-                                  : 'border-[rgba(31,61,43,0.2)] text-canvas hover:bg-sand'
-                              }`}
-                            >
-                              {answer}
-                            </button>
-                          ))}
-                        </div>
-                      </fieldset>
-                    ))}
-                  </div>
+            <div className="flex flex-wrap justify-between gap-4">
+              <button
+                type="button"
+                disabled={evaluation.step === 0}
+                onClick={() => moveMakeBuyStep(-1)}
+                className="cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={evaluation.answers[selectedFactor.id] === null}
+                onClick={() => moveMakeBuyStep(1)}
+                className="cursor-pointer rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {evaluation.step === MAKE_BUY_FACTORS.length - 1
+                  ? 'Show recommendation'
+                  : 'Next'}
+              </button>
+            </div>
 
-                  <fieldset className="border-t border-[rgba(31,61,43,0.14)] pt-4">
-                    <legend className="text-sm font-semibold text-canvas">
-                      Final decision override
-                    </legend>
-                    <p className="mt-2 text-base text-canvas/75">
-                      Optional. Override the recommendation when your context requires it.
-                    </p>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {overrideOptions.map((option) => (
-                        <button
-                          key={option.label}
-                          type="button"
-                          aria-pressed={evaluation.override === option.value}
-                          onClick={() =>
-                            updateDecisionOverride(index, option.value)
-                          }
-                          className={`cursor-pointer rounded-sm border px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 ${
-                            evaluation.override === option.value
-                              ? 'border-accent bg-accent text-white'
-                              : 'border-[rgba(31,61,43,0.2)] text-canvas hover:bg-sand'
-                          }`}
-                        >
-                          {option.label}
-                        </button>
-                      ))}
-                    </div>
-                  </fieldset>
-                </li>
-              )
-            })}
-          </ul>
+            {evaluation.completed && makeBuyResult && (
+              <section className="interactive-card space-y-4 rounded-sm border border-[rgba(31,61,43,0.14)] bg-sand p-4">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <h5 className="font-display text-xl font-semibold text-canvas">
+                    RECOMMENDATION: {formatDecision(makeBuyResult.recommendation)}
+                  </h5>
+                  <button
+                    type="button"
+                    onClick={() => copyText('make-buy', copyMakeBuySummary())}
+                    className="cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+                  >
+                    Copy decision summary
+                  </button>
+                </div>
+                <p className="text-base font-semibold text-canvas">
+                  Component: {componentName}
+                </p>
+                {copyState.area === 'make-buy' && copyState.message && (
+                  <p role="status" aria-live="polite" className="text-base text-canvas/80">
+                    {copyState.message}
+                  </p>
+                )}
+                <p className="text-base font-semibold text-canvas">
+                  Final decision: {formatDecision(makeBuyResult.finalDecision)}
+                  {evaluation.override ? ' (manual override)' : ''}
+                </p>
+                <p className="text-sm text-canvas/75">
+                  Factor votes: {makeBuyResult.makeCount} Make vs {makeBuyResult.buyCount} Buy
+                </p>
+                <p className="break-words text-base leading-relaxed text-canvas/80">
+                  <span className="font-semibold">Decision-tree path:</span>{' '}
+                  {makeBuyResult.path.join(' → ')}
+                </p>
+                <details className="border-t border-[rgba(31,61,43,0.14)] pt-4">
+                  <summary className="cursor-pointer rounded-sm py-2 text-sm font-semibold text-canvas">
+                    Change decision manually
+                  </summary>
+                  <label className="mt-4 block space-y-2 text-sm font-medium text-canvas">
+                    Executive override
+                    <select
+                      value={evaluation.override}
+                      onChange={(event) =>
+                        updateEvaluation(selectedIndex, {
+                          override: event.target.value,
+                        })
+                      }
+                      className="w-full cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] bg-[#F5EFE2] px-4 py-2 text-base text-canvas"
+                    >
+                      <option value="">Use recommendation</option>
+                      <option value="Make">Override to MAKE (In-House)</option>
+                      <option value="Buy">Override to BUY (Third-Party)</option>
+                    </select>
+                  </label>
+                </details>
+              </section>
+            )}
+          </>
         )}
-      </div>
+      </section>
 
-      <div
+      <section
         id="helper-panel-function-point"
         role="tabpanel"
         aria-labelledby="helper-tab-function-point"
@@ -540,143 +713,348 @@ function HelpersTab({ data, resetKey }) {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h4 className="font-display text-lg font-semibold text-canvas">
-              Function Point Calculator
+              Function Point Estimate
             </h4>
             <p className="mt-2 text-base leading-relaxed text-canvas/75">
-              Enter counts by complexity. Standard weights are applied automatically.
+              Function Points provide a consistent software size for comparing
+              effort and cost estimates.
             </p>
           </div>
           <button
             type="button"
-            onClick={() => copyPlainText('function-points', functionPointPlainText())}
+            role="switch"
+            aria-checked={current.manualMode}
+            onClick={() =>
+              updateState({
+                ...current,
+                manualMode: !current.manualMode,
+                manualStep: 0,
+                gscStep: 0,
+              })
+            }
             className="cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
           >
-            Copy FP calculation
+            {current.manualMode ? 'Use automatic estimate' : 'Customize manually'}
           </button>
         </div>
-        {copyState.area === 'function-points' && copyState.message && (
-          <p role="status" aria-live="polite" className="text-base text-canvas/80">
-            {copyState.message}
-          </p>
-        )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          {FUNCTION_POINT_TYPES.map(({ id, label, weights }) => {
-            const subtotal = COMPLEXITY_LEVELS.reduce(
-              (total, level) =>
-                total +
-                countForLevel(current.counts, id, level) * weights[level],
-              0,
-            )
-            return (
-              <div
-                key={id}
-                className="interactive-card rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4"
-              >
-                <p className="text-base font-semibold text-canvas">{label}</p>
-                <div className="mt-4 grid grid-cols-3 gap-2">
-                  {COMPLEXITY_LEVELS.map((level) => (
-                    <label key={level} className="block space-y-2">
-                      <span className="micro-label block text-canvas/75">
-                        {level} · weight {weights[level]}
-                      </span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="1"
-                        inputMode="numeric"
-                        aria-label={`${label}, ${level} count`}
-                        value={countForLevel(current.counts, id, level)}
-                        onChange={(event) =>
-                          updateCount(`${id}-${level}`, event.target.value)
-                        }
-                        className="w-full rounded-sm border border-[rgba(31,61,43,0.2)] bg-sand px-2 py-2 text-base text-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
-                      />
-                    </label>
-                  ))}
+        {!current.manualMode ? (
+          <div className="space-y-4">
+            <p className="rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4 text-base leading-relaxed text-canvas/80">
+              Quick estimate from confirmed functional statements. It assumes
+              Average complexity and sum(fi) of 0 until those details are
+              reviewed. Validate these counts before using them for planning.
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              {FUNCTION_POINT_TYPES.map(({ id, label }) => (
+                <div
+                  key={id}
+                  className="interactive-card rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4"
+                >
+                  <p className="text-sm font-semibold text-canvas">{label}</p>
+                  <p className="mt-2 font-display text-2xl font-semibold text-canvas">
+                    {estimatedCounts[id]}
+                  </p>
+                  <p className="text-sm text-canvas/70">estimated count</p>
                 </div>
-                <p className="mt-4 text-sm font-semibold text-canvas/75">
-                  Subtotal: {subtotal}
+              ))}
+            </div>
+            <div className="interactive-card rounded-sm border border-[rgba(31,61,43,0.14)] bg-sand p-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <h5 className="font-display text-lg font-semibold text-canvas">
+                  AUTOMATIC FP SUMMARY
+                </h5>
+                <button
+                  type="button"
+                  onClick={() => copyText('auto-fp', autoText)}
+                  className="cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+                >
+                  Copy estimate
+                </button>
+              </div>
+              {copyState.area === 'auto-fp' && copyState.message && (
+                <p role="status" aria-live="polite" className="mt-4 text-base text-canvas/80">
+                  {copyState.message}
+                </p>
+              )}
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <p className="text-base text-canvas">
+                  UFP: <strong>{automaticResult.ufp}</strong>
+                </p>
+                <p className="text-base text-canvas">
+                  sum(fi): <strong>{automaticResult.sumFi}</strong>
+                </p>
+                <p className="text-base text-canvas">
+                  CAF: <strong>{automaticResult.caf.toFixed(2)}</strong>
+                </p>
+                <p className="text-base font-semibold text-canvas">
+                  Final FP: <strong>{automaticResult.fp.toFixed(2)}</strong>
                 </p>
               </div>
-            )
-          })}
-        </div>
+              <p className="mt-4 text-sm leading-relaxed text-canvas/75">
+                Final FP = UFP × CAF. Counts use Average weights and CAF 0.65
+                until the manual factors are reviewed.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-4">
+              <p className="text-sm font-semibold text-canvas">
+                STEP {current.manualStep + 1} OF 3
+              </p>
+              <div
+                role="progressbar"
+                aria-label="Manual Function Point steps"
+                aria-valuemin={1}
+                aria-valuemax={3}
+                aria-valuenow={current.manualStep + 1}
+                className="h-2 w-2/3 overflow-hidden rounded-full bg-[rgba(31,61,43,0.14)]"
+              >
+                <span
+                  className="block h-full rounded-full bg-accent transition-[width] duration-200"
+                  style={{ width: `${((current.manualStep + 1) / 3) * 100}%` }}
+                />
+              </div>
+            </div>
 
-        <fieldset className="rounded-sm border border-[rgba(31,61,43,0.14)] p-4">
-          <legend className="px-2 text-base font-semibold text-canvas">
-            General System Characteristics
-          </legend>
-          <p className="text-base leading-relaxed text-canvas/75">
-            Score each characteristic from 0 to 5.
-          </p>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            {GENERAL_SYSTEM_CHARACTERISTICS.map((characteristic, index) => (
-              <label key={characteristic} className="block space-y-2">
-                <span className="text-base text-canvas">{characteristic}</span>
-                <select
-                  value={current.scores[index]}
-                  onChange={(event) => updateScore(index, event.target.value)}
-                  aria-label={`${characteristic} score`}
-                  className="w-full cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] bg-[#F5EFE2] px-4 py-2 text-base text-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+            {current.manualStep === 0 && (
+              <section
+                aria-labelledby="fp-counts-heading"
+                className="analysis-result-card rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4"
+              >
+                <h5
+                  id="fp-counts-heading"
+                  className="font-display text-base font-semibold text-canvas"
                 >
-                  {[0, 1, 2, 3, 4, 5].map((score) => (
-                    <option key={score} value={score}>
-                      {score}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+                  Step 1: Complexity counts
+                </h5>
+                <div className="mt-4">
+                  <table className="w-full table-fixed border-collapse text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-[rgba(31,61,43,0.14)]">
+                        <th scope="col" className="w-[40%] py-2 font-semibold">
+                          Function type
+                        </th>
+                        {COMPLEXITY_LEVELS.map((level) => (
+                          <th
+                            key={level}
+                            scope="col"
+                            className="px-2 py-2 text-center font-semibold"
+                          >
+                            {level}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {FUNCTION_POINT_TYPES.map(({ id, label, weights }) => (
+                        <tr
+                          key={id}
+                          className="border-b border-[rgba(31,61,43,0.14)] last:border-b-0"
+                        >
+                          <th
+                            scope="row"
+                            className="break-words py-2 pr-2 text-left font-medium"
+                          >
+                            {label}
+                          </th>
+                          {COMPLEXITY_LEVELS.map((level) => (
+                            <td key={level} className="px-2 py-2">
+                              <label className="block">
+                                <span className="sr-only">
+                                  {label}, {level} weight {weights[level]} count
+                                </span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="1"
+                                  inputMode="numeric"
+                                  aria-label={`${label}, ${level} count, weight ${weights[level]}`}
+                                  value={countAtLevel(
+                                    current.manualCounts,
+                                    id,
+                                    level,
+                                  )}
+                                  onChange={(event) =>
+                                    updateManualCount(
+                                      `${id}-${level}`,
+                                      event.target.value,
+                                    )
+                                  }
+                                  className="w-full min-w-0 rounded-sm border border-[rgba(31,61,43,0.2)] bg-sand px-2 py-2 text-center text-base text-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+                                />
+                              </label>
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p className="mt-4 text-sm leading-relaxed text-canvas/75">
+                    Weights per Low / Average / High: EI 3 / 4 / 6, EO 4 / 5 /
+                    7, EQ 3 / 4 / 6, ILF 7 / 10 / 15, EIF 5 / 7 / 10.
+                  </p>
+                </div>
+              </section>
+            )}
 
-        <div
-          aria-live="polite"
-          className="interactive-card rounded-sm border border-[rgba(31,61,43,0.14)] bg-sand p-4"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <h5 className="font-display text-base font-semibold text-canvas">
-              Calculation output
-            </h5>
-            <p className="text-base text-canvas/75">
-              Expert estimate: {roughFp.complexity || 'Not provided'}
-            </p>
+            {current.manualStep === 1 && (
+              <section
+                aria-labelledby="gsc-heading"
+                className="analysis-result-card rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4"
+              >
+                <h5
+                  id="gsc-heading"
+                  className="font-display text-xl font-semibold text-canvas"
+                >
+                  GENERAL SYSTEM CHARACTERISTICS
+                </h5>
+                <p className="mt-2 text-sm leading-relaxed text-canvas/75">
+                  Score one factor at a time from 0 (no influence) to 5 (very
+                  strong influence).
+                </p>
+                <p className="micro-label mt-4 text-canvas/70">
+                  FACTOR {current.gscStep + 1} OF{' '}
+                  {GENERAL_SYSTEM_CHARACTERISTICS.length}
+                </p>
+                <label className="mt-2 flex flex-wrap items-center justify-between gap-4 rounded-sm border border-[rgba(31,61,43,0.14)] bg-sand p-4">
+                  <span className="font-display text-lg font-semibold text-canvas">
+                    {GENERAL_SYSTEM_CHARACTERISTICS[current.gscStep]}
+                  </span>
+                  <select
+                    value={current.gscScores[current.gscStep]}
+                    onChange={(event) =>
+                      updateGscScore(current.gscStep, event.target.value)
+                    }
+                    aria-label={`${GENERAL_SYSTEM_CHARACTERISTICS[current.gscStep]} score`}
+                    className="cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] bg-[#F5EFE2] px-4 py-2 text-base text-canvas"
+                  >
+                    {[0, 1, 2, 3, 4, 5].map((score) => (
+                      <option key={score} value={score}>
+                        {score}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p className="mt-2 text-sm leading-relaxed text-canvas/75">
+                  Current total: {current.gscScores.reduce((sum, score) => sum + score, 0)} of{' '}
+                  {GENERAL_SYSTEM_CHARACTERISTICS.length * 5}
+                </p>
+              </section>
+            )}
+
+            {current.manualStep === 2 && (
+              <section
+                aria-labelledby="fp-results-heading"
+                className="analysis-result-card interactive-card space-y-4 rounded-sm border border-[rgba(31,61,43,0.14)] bg-sand p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <h5
+                    id="fp-results-heading"
+                    className="font-display text-lg font-semibold text-canvas"
+                  >
+                    FINAL FUNCTION POINT RESULT
+                  </h5>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyText(
+                        'manual-fp',
+                        createFpText(
+                          manualResult,
+                          current.manualCounts,
+                          current.gscScores,
+                        ),
+                      )
+                    }
+                    className="cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+                  >
+                    Copy FP results
+                  </button>
+                </div>
+                {copyState.area === 'manual-fp' && copyState.message && (
+                  <p role="status" aria-live="polite" className="text-base text-canvas/80">
+                    {copyState.message}
+                  </p>
+                )}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <p className="text-base text-canvas">
+                    UFP: <strong>{manualResult.ufp}</strong>
+                  </p>
+                  <p className="text-base text-canvas">
+                    sum(fi): <strong>{manualResult.sumFi}</strong>
+                  </p>
+                  <p className="text-base text-canvas">
+                    CAF = 0.65 + 0.01 * sum(fi):{' '}
+                    <strong>{manualResult.caf.toFixed(2)}</strong>
+                  </p>
+                  <p className="text-base font-semibold text-canvas">
+                    FP = UFP * CAF: <strong>{manualResult.fp.toFixed(2)}</strong>
+                  </p>
+                </div>
+                <p className="text-sm leading-relaxed text-canvas/75">
+                  UFP sums each count times its complexity weight. CAF adjusts
+                  for the 14 system characteristics.
+                </p>
+              </section>
+            )}
+
+            <div className="flex flex-wrap justify-between gap-4">
+              <button
+                type="button"
+                disabled={current.manualStep === 0 && current.gscStep === 0}
+                onClick={() => moveManualStep(-1)}
+                className="cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {current.manualStep === 1 && current.gscStep > 0
+                  ? 'Previous factor'
+                  : 'Previous'}
+              </button>
+              {current.manualStep < 2 && (
+                <button
+                  type="button"
+                  onClick={() => moveManualStep(1)}
+                  className="cursor-pointer rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+                >
+                  {current.manualStep === 1 &&
+                  current.gscStep === GENERAL_SYSTEM_CHARACTERISTICS.length - 1
+                    ? 'View results'
+                    : current.manualStep === 1
+                      ? 'Next factor'
+                      : 'Next'}
+                </button>
+              )}
+            </div>
           </div>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <p className="text-base text-canvas">
-              UFP: <strong>{functionPoints.ufp}</strong>
+        )}
+        {(roughFp.complexity ||
+          (roughFp.ufp_estimate !== undefined &&
+            roughFp.ufp_estimate !== null) ||
+          roughFp.note ||
+          (Array.isArray(roughFp.starter_stack) &&
+            roughFp.starter_stack.length > 0)) && (
+          <details className="rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4">
+            <summary className="cursor-pointer text-sm font-semibold text-canvas">
+              ADDITIONAL MODEL SUGGESTION
+            </summary>
+            <p className="mt-2 text-sm leading-relaxed text-canvas/75">
+              This separate suggestion is not the calculated Function Point
+              result above. Complexity: {roughFp.complexity || 'Not provided'}
+              {roughFp.ufp_estimate !== undefined &&
+                roughFp.ufp_estimate !== null &&
+                `; UFP estimate: ${roughFp.ufp_estimate}`}
+              {roughFp.note ? `; ${roughFp.note}` : ''}
             </p>
-            <p className="text-base text-canvas">
-              ∑fi: <strong>{functionPoints.totalGsc}</strong>
-            </p>
-            <p className="text-base text-canvas">
-              CAF: <strong>{functionPoints.caf.toFixed(2)}</strong>
-            </p>
-            <p className="text-base font-semibold text-canvas">
-              Final FP: <strong>{functionPoints.fp.toFixed(2)}</strong>
-            </p>
-          </div>
-          <p className="mt-4 text-sm leading-relaxed text-canvas/75">
-            UFP = Σ(count × weight); CAF = 0.65 + (0.01 × ∑fi); Final FP = UFP × CAF.
-          </p>
-          <p className="mt-2 text-base leading-relaxed text-canvas/80">
-            {roughFp.ufp_estimate ?? 'No separate expert UFP estimate provided.'}
-            {roughFp.note ? ` ${roughFp.note}` : ''}
-          </p>
-          <p className="micro-label mt-4 text-canvas/70">Starter stack</p>
-          {Array.isArray(roughFp.starter_stack) &&
-          roughFp.starter_stack.length > 0 ? (
-            <ul className="mt-2 list-disc pl-4 text-base leading-relaxed text-canvas">
-              {roughFp.starter_stack.map((tool, index) => (
-                <li key={`${tool}-${index}`}>{tool}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-2 text-base text-canvas/75">Not provided.</p>
-          )}
-        </div>
-      </div>
+            {Array.isArray(roughFp.starter_stack) &&
+              roughFp.starter_stack.length > 0 && (
+                <p className="mt-2 text-sm leading-relaxed text-canvas/75">
+                  Starter tools: {roughFp.starter_stack.join(', ')}
+                </p>
+              )}
+          </details>
+        )}
+      </section>
     </div>
   )
 }

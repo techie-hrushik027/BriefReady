@@ -1,9 +1,9 @@
 import re
 
 try:
-    from .schemas import AnalyzeResponse, SDLCSuggestion, UnclearItem
+    from .schemas import AnalyzeResponse, ConfirmedItem, SDLCSuggestion, UnclearItem
 except ImportError:
-    from schemas import AnalyzeResponse, SDLCSuggestion, UnclearItem
+    from schemas import AnalyzeResponse, ConfirmedItem, SDLCSuggestion, UnclearItem
 
 
 VAGUE_TERM_RULES = [
@@ -22,7 +22,25 @@ VAGUE_TERM_RULES = [
     {"rule_id": "VAGUE_FLEXIBLE", "pattern_regex": r"\bflexible\b", "issue_type": "Ambiguous", "md_penalty": 0.35, "explanation": "Identify which settings, inputs, or behaviors can vary."},
     {"rule_id": "VAGUE_ROBUST", "pattern_regex": r"\brobust\b", "issue_type": "Unverifiable", "md_penalty": 0.4, "explanation": "Define the failure conditions and recovery expectations."},
     {"rule_id": "VAGUE_SEAMLESS", "pattern_regex": r"\bseamless\b", "issue_type": "Ambiguous", "md_penalty": 0.35, "explanation": "Specify the integration flow and observable success conditions."},
+    {"rule_id": "VAGUE_NEXT_WEEK", "pattern_regex": r"\bnext\s+week\b", "issue_type": "Ambiguous", "md_penalty": 0.4, "explanation": "Replace the relative date with a specific calendar date."},
+    {"rule_id": "VAGUE_ABOUT", "pattern_regex": r"\babout(?=\s+(?:(?:[$₹])\s*)?\d)", "issue_type": "Unverifiable", "md_penalty": 0.35, "explanation": "Confirm the exact amount or an agreed budget range."},
+    {"rule_id": "VAGUE_AROUND", "pattern_regex": r"\baround(?=\s+(?:\w+\s+)?(?:\d|January|February|March|April|May|June|July|August|September|October|November|December))", "issue_type": "Ambiguous", "md_penalty": 0.3, "explanation": "Confirm the exact date or an agreed date range."},
+    {"rule_id": "UNCERTAINTY_NEED_TO_CONFIRM", "pattern_regex": r"\bneed(?:s)?\s+to\s+confirm\b", "issue_type": "Missing", "md_penalty": 0.45, "explanation": "Record the decision as open until the responsible person confirms it."},
+    {"rule_id": "UNCERTAINTY_NOT_PICKED", "pattern_regex": r"\b(?:have|has|had)\s+not\s+picked(?:\s+\w+){0,5}\s+yet\b", "issue_type": "Missing", "md_penalty": 0.45, "explanation": "Identify who will choose the option and when the choice is due."},
+    {"rule_id": "UNCERTAINTY_HAVENT_PICKED", "pattern_regex": r"\b(?:haven['’]t|hasn['’]t|hadn['’]t)\s+picked(?:\s+\w+){0,5}\s+yet\b", "issue_type": "Missing", "md_penalty": 0.45, "explanation": "Identify who will choose the option and when the choice is due."},
 ]
+
+_CONCRETE_FEATURE_ACTION = re.compile(
+    r"\b(?:browse|see|view|display|show|send|submit|request|book|search|filter|"
+    r"sign\s+in|log\s+in|login|pay|order|upload|download|create|add|manage|"
+    r"select|choose|track|register|allow|enable|support)\b",
+    re.IGNORECASE,
+)
+_QUESTION_START = re.compile(
+    r"^\s*[\"'“”‘’([{]*\s*(?:who|what|when|where|why|how|which|can|could|"
+    r"would|will|shall|may|should|do|does|did|is|are|have|has|had)\b",
+    re.IGNORECASE,
+)
 
 
 def _matching_rules(text: str) -> list[tuple[dict, str]]:
@@ -32,6 +50,25 @@ def _matching_rules(text: str) -> list[tuple[dict, str]]:
         if match:
             matches.append((rule, match.group(0)))
     return matches
+
+
+def _is_question(text: str) -> bool:
+    return bool(re.search(r"\?(?:[\"'”’)]*)$", text.strip())) or bool(
+        _QUESTION_START.search(text)
+    )
+
+
+def is_concrete_feature(text: str) -> bool:
+    return bool(_CONCRETE_FEATURE_ACTION.search(text))
+
+
+def concrete_feature_actions(text: str) -> list[str]:
+    return list(
+        dict.fromkeys(
+            match.group(0).casefold()
+            for match in _CONCRETE_FEATURE_ACTION.finditer(text)
+        )
+    )
 
 
 def _certainty(base_mb: float, matches: list[tuple[dict, str]]) -> float:
@@ -102,6 +139,7 @@ def apply_expert_rules(response: AnalyzeResponse) -> AnalyzeResponse:
                     source_quote=item.source_quote,
                     highlight_span=item.highlight_span,
                     vague_term=term,
+                    flagged_terms=list(dict.fromkeys(match for _, match in matches)),
                     issue_type=matches[0][0]["issue_type"],
                     undecided_decision=f"Clarify the meaning of {term!r} before confirming this requirement.",
                     certainty_factor=certainty,
@@ -123,16 +161,58 @@ def apply_expert_rules(response: AnalyzeResponse) -> AnalyzeResponse:
 
     for item in response.unclear:
         matches = _matching_rules(item.source_quote)
-        certainty = _certainty(0.2, matches)
+        is_unconfirmed_question = (
+            "QUESTION_NOT_CONFIRMED" in item.triggered_rules
+            or _is_question(item.source_quote)
+        )
+        if (
+            not matches
+            and not is_unconfirmed_question
+            and item.highlight_span is not None
+            and is_concrete_feature(item.source_quote)
+        ):
+            confirmed_items.append(
+                ConfirmedItem(
+                    id=item.id,
+                    category="Feature",
+                    source_quote=item.source_quote,
+                    statement=item.source_quote,
+                    highlight_span=item.highlight_span,
+                    req_type="FR",
+                    nfr_subtype=None,
+                    view_mode=response.view_mode,
+                    certainty_factor=0.8,
+                    triggered_rules=[],
+                    reasoning_trace=(
+                        "Concrete feature wording passed quote-lock and did not "
+                        "match the local vague-term or uncertainty rules."
+                    ),
+                    retrieved_rules=[],
+                )
+            )
+            continue
+
+        certainty = (
+            item.certainty_factor
+            if is_unconfirmed_question
+            else _certainty(0.2, matches)
+        )
         rule_ids = [rule["rule_id"] for rule, _ in matches]
+        if is_unconfirmed_question:
+            rule_ids.insert(0, "QUESTION_NOT_CONFIRMED")
         unclear_items.append(
             item.model_copy(
                 update={
                     "vague_term": matches[0][1] if matches else item.vague_term,
+                    "flagged_terms": list(dict.fromkeys(match for _, match in matches)),
                     "issue_type": matches[0][0]["issue_type"] if matches else item.issue_type,
                     "certainty_factor": certainty,
                     "triggered_rules": rule_ids,
-                    "reasoning_trace": _reasoning(matches, certainty),
+                    "reasoning_trace": (
+                        item.reasoning_trace
+                        if is_unconfirmed_question
+                        else _reasoning(matches, certainty)
+                    ),
                 }
             )
         )

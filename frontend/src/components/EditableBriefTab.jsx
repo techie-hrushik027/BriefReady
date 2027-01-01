@@ -23,6 +23,7 @@ function EditableBriefTab({ data, onResetHelpers = () => {} }) {
     ? brief.confirmed_deliverables
     : []
   const tbcFields = Array.isArray(brief.tbc_fields) ? brief.tbc_fields : []
+  const selectedCount = current.checked.filter(Boolean).length
 
   useEffect(
     () => () => {
@@ -66,10 +67,9 @@ function EditableBriefTab({ data, onResetHelpers = () => {} }) {
       brief.summary || 'Not provided.',
       '',
       '## Confirmed deliverables',
-      ...deliverables.map(
-        (item, index) =>
-          `- [${current.checked[index] ? 'x' : ' '}] ${item.text}`,
-      ),
+      ...deliverables
+        .filter((_, index) => current.checked[index])
+        .map((item) => `- ${item.text}`),
       '',
       '## To be confirmed',
       ...tbcFields.map((field) => `- ${field}`),
@@ -122,9 +122,9 @@ function EditableBriefTab({ data, onResetHelpers = () => {} }) {
           <div>
             <h3
               id="editable-brief-heading"
-              className="font-display text-lg font-semibold text-canvas"
+              className="font-display text-xl font-semibold text-canvas"
             >
-              Editable project brief
+              EDITABLE PROJECT BRIEF
             </h3>
             <p className="mt-2 text-base leading-relaxed text-canvas/75">
               Confirm deliverables and copy or download the working brief.
@@ -163,12 +163,21 @@ function EditableBriefTab({ data, onResetHelpers = () => {} }) {
         aria-labelledby="deliverables-heading"
         className="analysis-result-card border-t border-[rgba(31,61,43,0.14)] pt-6"
       >
-        <h3
-          id="deliverables-heading"
-          className="font-display text-base font-semibold text-canvas"
-        >
-          Confirmed deliverables
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h3
+            id="deliverables-heading"
+            className="font-display text-lg font-semibold text-canvas"
+          >
+            CONFIRMED DELIVERABLES
+          </h3>
+          <span
+            aria-live="polite"
+            aria-atomic="true"
+            className="rounded-full border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas"
+          >
+            {selectedCount} of {deliverables.length} selected for export
+          </span>
+        </div>
         {deliverables.length === 0 ? (
           <p className="mt-2 text-base text-canvas/75">
             No confirmed deliverables were returned.
@@ -186,7 +195,22 @@ function EditableBriefTab({ data, onResetHelpers = () => {} }) {
                     }
                     className="mt-2 size-4 cursor-pointer accent-[#8B5CF6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
                   />
-                  <span>{item.text}</span>
+                  <span className="min-w-0 flex-1">
+                    <span
+                      className={
+                        current.checked[index]
+                          ? 'break-words'
+                          : 'break-words text-canvas/55 line-through'
+                      }
+                    >
+                      {item.text}
+                    </span>
+                    {!current.checked[index] && (
+                      <span className="mt-2 block text-sm text-canvas/65">
+                        Excluded from export
+                      </span>
+                    )}
+                  </span>
                 </label>
               </li>
             ))}
@@ -200,9 +224,9 @@ function EditableBriefTab({ data, onResetHelpers = () => {} }) {
       >
         <h3
           id="tbc-fields-heading"
-          className="font-display text-base font-semibold text-canvas"
+          className="font-display text-lg font-semibold text-canvas"
         >
-          To be confirmed
+          OPEN DECISIONS TO CONFIRM
         </h3>
         {tbcFields.length === 0 ? (
           <p className="mt-2 text-base text-canvas/75">

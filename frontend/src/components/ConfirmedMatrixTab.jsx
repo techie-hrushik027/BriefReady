@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
 
 const REQUIREMENT_TABS = [
-  { id: 'confirmed', label: 'Confirmed' },
-  { id: 'unclear', label: 'Unclear' },
-  { id: 'missing', label: 'Missing' },
+  { id: 'confirmed', label: 'CONFIRMED' },
+  { id: 'unclear', label: 'NEEDS CLARIFICATION' },
+  { id: 'missing', label: 'OPEN DECISIONS' },
 ]
 
 const PRIORITY_LABELS = {
@@ -22,7 +22,7 @@ const ISSUE_EXPLANATIONS = {
 }
 
 const CERTAINTY_HELP =
-  'Certainty (-1.0 to +1.0) shows how clear this statement is. Below 0.5 needs clarification.'
+  'Certainty (-1.0 to +1.0) is the system’s confidence that its interpretation is supported by the wording and checks. It is not client approval. Below +0.50 needs human review.'
 
 function getCertainty(value) {
   if (value === null || value === undefined || value === '') {
@@ -42,7 +42,7 @@ function CertaintyBadge({ value }) {
     )
   }
   const level =
-    certainty < 0 ? 'Low' : certainty >= 0.75 ? 'High' : 'Medium'
+    certainty < 0.5 ? 'Low' : certainty >= 0.75 ? 'High' : 'Medium'
   return (
     <span
       title={CERTAINTY_HELP}
@@ -54,10 +54,10 @@ function CertaintyBadge({ value }) {
 }
 
 function getFlaggedTerms(item) {
-  const directTerms = Array.isArray(item.vague_term)
-    ? item.vague_term
-    : typeof item.vague_term === 'string'
-      ? item.vague_term.split(/[,;|]+/)
+  const directTerms = Array.isArray(item.flagged_terms)
+    ? item.flagged_terms
+    : typeof item.vague_term === 'string' && item.vague_term.trim()
+      ? [item.vague_term]
       : []
   const vagueRules = Array.isArray(item.triggered_rules)
     ? item.triggered_rules.filter((rule) => /^VAGUE_/i.test(rule))
@@ -75,6 +75,12 @@ function getFlaggedTerms(item) {
 }
 
 function getWhyUnclear(item) {
+  if (item.triggered_rules?.includes('QUESTION_NOT_CONFIRMED')) {
+    return (
+      item.undecided_decision ||
+      'The source wording is a question, so the intended behavior is not confirmed.'
+    )
+  }
   return (
     ISSUE_EXPLANATIONS[item.issue_type] ||
     item.undecided_decision ||
@@ -136,28 +142,31 @@ function ExtractedStatementSummary({ confirmed, unclear, missing }) {
       key: item.id || `missing-${index}`,
     })),
   ]
-  const total = allStatements.length
+  const reviewCount = allStatements.length
+  const statementCount = confirmed.length + unclear.length
 
   return (
     <section
       aria-labelledby="extracted-statements-heading"
       className="interactive-card rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4"
     >
+      <p className="micro-label text-canvas/70">ANALYSIS SUMMARY</p>
       <h3
         id="extracted-statements-heading"
-        className="font-display text-lg font-semibold text-canvas"
+        className="mt-2 font-display text-xl font-semibold text-canvas"
       >
-        Extracted Statements Summary
+        STATEMENTS AND OPEN DECISIONS
       </h3>
-      <p className="mt-2 break-words text-base leading-relaxed text-canvas">
-        {total} statements extracted from brief -&gt; {confirmed.length} confirmed,{' '}
-        {unclear.length} unclear, {missing.length} missing decisions
+      <p className="mt-4 break-words text-base leading-relaxed text-canvas">
+        <strong>{statementCount} statements extracted:</strong>{' '}
+        {confirmed.length} confirmed, {unclear.length} need clarification.
+        {' '}<strong>{missing.length} decisions remain open.</strong>
       </p>
       <details className="mt-4 border-t border-[rgba(31,61,43,0.14)] pt-4">
         <summary className="cursor-pointer rounded-sm py-2 text-sm font-semibold text-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
-          View all {total} extracted statements
+          View all {reviewCount} review items
         </summary>
-        {total === 0 ? (
+        {reviewCount === 0 ? (
           <p className="mt-2 text-base text-canvas/75">
             No statements were extracted from this brief.
           </p>
@@ -207,14 +216,12 @@ function ConfirmedCard({ item }) {
         </div>
         <CertaintyBadge value={item.certainty_factor} />
       </div>
-      <p className="mt-4 break-words text-base leading-relaxed text-canvas">
-        <span className="font-semibold">Statement:</span>{' '}
-        {item.statement || item.source_quote || 'Statement not provided.'}
+      <p className="micro-label mt-4 text-canvas/70">
+        REQUIREMENT / EXACT SOURCE WORDING
       </p>
-      <p className="mt-4 break-words text-base leading-relaxed text-canvas">
-        <span className="font-semibold">Exact quote:</span>{' '}
+      <p className="mt-2 break-words text-base leading-relaxed text-canvas">
         <span className="rounded-sm bg-[#C2D3B7] px-2 py-2 text-[#1F3D2B]">
-          {item.source_quote || 'Quote not provided.'}
+          {item.source_quote || item.statement || 'Quote not provided.'}
         </span>
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
@@ -230,7 +237,14 @@ function ConfirmedCard({ item }) {
         </span>
       </div>
       <p className="mt-2 text-sm leading-relaxed text-canvas/70">
-        FR = Feature, NFR = Quality/Constraint.
+        {item.view_mode === 'User View'
+          ? 'USER VIEW: Plain-English meaning for clients and non-technical readers.'
+          : item.view_mode === 'System View'
+            ? 'SYSTEM VIEW: Technical framing for planning, implementation, and testing.'
+            : 'VIEW: The selected explanation style for this requirement.'}
+      </p>
+      <p className="mt-2 text-sm leading-relaxed text-canvas/70">
+        FR = Functional Requirement. NFR = Non-Functional Requirement, a quality or constraint.
       </p>
       <p className="mt-2 text-sm leading-relaxed text-canvas/75">
         {CERTAINTY_HELP}
@@ -242,10 +256,12 @@ function ConfirmedCard({ item }) {
 
 function UnclearCard({ item }) {
   const terms = getFlaggedTerms(item)
-  const whatToClarify =
-    item.undecided_decision ||
-    item.suggested_rewrite?.replace(/^Suggested - not fact:\s*/i, '') ||
-    'Confirm the exact outcome, limits, and acceptance criteria.'
+  const isQuestion = item.triggered_rules?.includes('QUESTION_NOT_CONFIRMED')
+  const whatToClarify = isQuestion
+    ? 'Confirm whether this behavior is requested, then state the expected outcome.'
+    : item.undecided_decision ||
+      item.suggested_rewrite?.replace(/^Suggested - not fact:\s*/i, '') ||
+      'Confirm the exact outcome, limits, and acceptance criteria.'
 
   return (
     <li className="interactive-card min-w-0 rounded-sm border border-[#D7BE8F] bg-[#F5EFE2] p-4">
@@ -312,17 +328,22 @@ function MissingCard({ item }) {
           {item.status || '[To be confirmed]'}
         </span>
       </div>
-      <p className="mt-4 break-words text-base font-semibold text-canvas">
-        {item.category || 'Decision needed'}
+      <p className="micro-label mt-4 text-canvas/70">DECISION TO CONFIRM</p>
+      <h4 className="mt-2 break-words font-display text-lg font-semibold text-canvas">
+        {item.category || 'OPEN DECISION'}
+      </h4>
+      <p className="mt-2 text-sm leading-relaxed text-canvas/70">
+        This detail was not settled in the request. Confirm it before treating
+        it as part of the project scope.
       </p>
       {item.decision_unsettled && (
         <p className="mt-2 break-words text-base leading-relaxed text-canvas/80">
-          <span className="font-semibold">Decision to settle:</span>{' '}
+          <span className="font-semibold">DETAIL NEEDED:</span>{' '}
           {item.decision_unsettled}
         </p>
       )}
       <p className="mt-4 break-words text-base leading-relaxed text-canvas">
-        <span className="font-semibold">Question to ask:</span>{' '}
+        <span className="font-semibold">ASK THE CLIENT:</span>{' '}
         {item.client_question || 'Please confirm this decision.'}
       </p>
     </li>

@@ -16,6 +16,7 @@ class ConfirmedItem(StrictModel):
     id: str
     category: Literal["Deliverable", "Feature", "Constraint", "Date", "Responsibility"]
     source_quote: str
+    statement: str
     highlight_span: Optional[HighlightSpan] = None
     req_type: Literal["FR", "NFR"]
     nfr_subtype: Optional[str] = None
@@ -31,6 +32,7 @@ class UnclearItem(StrictModel):
     source_quote: str
     highlight_span: Optional[HighlightSpan] = None
     vague_term: str
+    flagged_terms: list[str] = Field(default_factory=list)
     issue_type: Literal["Ambiguous", "Missing", "Incomplete", "Conflicting", "Unverifiable"]
     undecided_decision: str
     certainty_factor: float
