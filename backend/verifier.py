@@ -1,41 +1,73 @@
+from bisect import bisect_left, bisect_right
+from typing import Optional
+
 try:
-    from .schemas import AnalyzeResponse, UnclearItem
+    from .schemas import AnalyzeResponse, HighlightSpan, UnclearItem
 except ImportError:
-    from schemas import AnalyzeResponse, UnclearItem
+    from schemas import AnalyzeResponse, HighlightSpan, UnclearItem
+
+
+def find_span(raw_text: str, quote: str) -> Optional[HighlightSpan]:
+    needle = quote.strip().lower()
+    if not needle:
+        return None
+    lowered_text = raw_text.lower()
+    position = lowered_text.find(needle)
+    if position < 0:
+        return None
+
+    boundaries = [0]
+    for character in raw_text:
+        boundaries.append(boundaries[-1] + len(character.lower()))
+    start = max(0, bisect_right(boundaries, position) - 1)
+    end = bisect_left(boundaries, position + len(needle))
+    return HighlightSpan(start=start, end=max(start + 1, end))
 
 
 def verify_quotes(
     response: AnalyzeResponse,
     original_text: str,
 ) -> AnalyzeResponse:
-    text_norm = " ".join(original_text.split()).lower()
-    verified_confirmed = []
-    downgraded_items = []
-
+    verified = []
+    downgraded = []
     for item in response.confirmed:
-        quote_norm = " ".join(item.exact_quote.split()).lower()
-        if quote_norm and quote_norm in text_norm:
-            verified_confirmed.append(item)
+        quote = item.source_quote.strip()
+        if quote and quote.lower() in original_text.lower():
+            verified.append(
+                item.model_copy(
+                    update={"highlight_span": find_span(original_text, quote)}
+                )
+            )
             continue
 
-        downgraded_items.append(
+        downgraded.append(
             UnclearItem(
-                req_id=item.req_id,
-                exact_quote=item.exact_quote,
-                vague_term="Unverified Quote",
-                cannot_decide=(
-                    "Quote could not be verified verbatim in the original message."
+                id=item.id,
+                source_quote=item.source_quote,
+                highlight_span=None,
+                vague_term="Unverified quote",
+                issue_type="Unverifiable",
+                undecided_decision="Quote did not exactly match original text",
+                certainty_factor=-0.6,
+                triggered_rules=[*item.triggered_rules, "QUOTE_LOCK_GATE"],
+                reasoning_trace=(
+                    "Blocked by Quote-Lock Gate: substring not found in original message"
                 ),
-                suggested_rewrite=item.statement,
-                rewrite_note="Suggested - not fact",
+                suggested_rewrite=(
+                    "Suggested - not fact: Clarify this requirement with exact wording."
+                ),
             )
         )
 
-    return AnalyzeResponse(
-        detected_view=response.detected_view,
-        confirmed=verified_confirmed,
-        unclear=[*response.unclear, *downgraded_items],
-        missing=response.missing,
-        helpers=response.helpers,
-        downgraded_count=response.downgraded_count + len(downgraded_items),
+    unclear = [
+        item.model_copy(
+            update={"highlight_span": find_span(original_text, item.source_quote)}
+        )
+        for item in response.unclear
+    ]
+    return response.model_copy(
+        update={
+            "confirmed": verified,
+            "unclear": [*unclear, *downgraded],
+        }
     )
