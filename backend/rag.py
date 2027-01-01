@@ -4,6 +4,7 @@ import os
 import re
 from collections import Counter
 from pathlib import Path
+from threading import Lock
 
 import numpy as np
 
@@ -44,30 +45,99 @@ _BM25_DOCUMENT_FREQUENCY = Counter(
     term for terms in _BM25_TERMS for term in terms
 )
 
+
+def get_api_keys() -> list[str]:
+    configured = os.getenv("GEMINI_API_KEYS")
+    if configured is None:
+        configured = os.getenv("GEMINI_API_KEY", "")
+    return [key.strip() for key in configured.split(",") if key.strip()]
+
+
+def is_quota_error(error: Exception) -> bool:
+    code = getattr(error, "code", None)
+    status_code = getattr(error, "status_code", None)
+    code_text = str(code).upper()
+    status_text = str(status_code).upper()
+    if (
+        code == 429
+        or status_code == 429
+        or "429" in code_text
+        or "429" in status_text
+        or "RESOURCE_EXHAUSTED" in code_text
+        or "RESOURCE_EXHAUSTED" in status_text
+    ):
+        return True
+    error_name = type(error).__name__.casefold()
+    message = str(error).casefold()
+    return (
+        "resourceexhausted" in error_name
+        or "toomanyrequests" in error_name
+        or any(
+            marker in message
+            for marker in (
+                "429",
+                "resource_exhausted",
+                "resource exhausted",
+                "quota",
+                "rate limit",
+                "rate-limit",
+                "rate_limit",
+                "ratelimit",
+                "too many requests",
+            )
+        )
+    )
+
+
+genai_config_lock = Lock()
+_embedding_rotation_lock = Lock()
+_next_embedding_key_index = 0
+
+
+def _next_embedding_key(keys: list[str]) -> str:
+    global _next_embedding_key_index
+    with _embedding_rotation_lock:
+        index = _next_embedding_key_index % len(keys)
+        _next_embedding_key_index = (index + 1) % len(keys)
+    return keys[index]
+
+
 try:
     import faiss as _faiss
 except ImportError:
     _faiss = None
 
 _GENAI = None
-_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-if _API_KEY:
+if get_api_keys():
     try:
         import google.generativeai as _GENAI
-
-        _GENAI.configure(api_key=_API_KEY)
     except Exception:
         _GENAI = None
 
 
-def _normalized_embedding(text: str, task_type: str) -> np.ndarray:
-    if _GENAI is None:
+def _embedding_response(text: str, task_type: str) -> dict:
+    keys = get_api_keys()
+    if _GENAI is None or not keys:
         raise RuntimeError("Embedding provider unavailable")
-    response = _GENAI.embed_content(
-        model="models/text-embedding-004",
-        content=text,
-        task_type=task_type,
-    )
+
+    for _ in range(len(keys)):
+        api_key = _next_embedding_key(keys)
+        try:
+            with genai_config_lock:
+                _GENAI.configure(api_key=api_key)
+                return _GENAI.embed_content(
+                    model="models/text-embedding-004",
+                    content=text,
+                    task_type=task_type,
+                )
+        except Exception as error:
+            if not is_quota_error(error):
+                raise
+    raise RuntimeError("Embedding keys are quota-limited")
+
+
+def _normalized_embedding(text: str, task_type: str) -> np.ndarray:
+    response = _embedding_response(text, task_type)
     vector = np.asarray(response["embedding"], dtype=np.float32)
     norm = float(np.linalg.norm(vector))
     if vector.ndim != 1 or vector.size == 0 or not np.isfinite(norm) or norm == 0:

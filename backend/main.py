@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+from threading import Lock
 
 from dotenv import load_dotenv
 
@@ -11,12 +12,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict
 
 try:
-    from .rag import retrieve_rules
+    from .rag import (
+        genai_config_lock,
+        get_api_keys,
+        is_quota_error,
+        retrieve_rules,
+    )
     from .rules import apply_expert_rules, compute_sdlc_suggestion
     from .schemas import AnalyzeResponse
     from .verifier import verify_quotes
 except ImportError:
-    from rag import retrieve_rules
+    from rag import genai_config_lock, get_api_keys, is_quota_error, retrieve_rules
     from rules import apply_expert_rules, compute_sdlc_suggestion
     from schemas import AnalyzeResponse
     from verifier import verify_quotes
@@ -44,6 +50,17 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+_generation_rotation_lock = Lock()
+_next_generation_key_index = 0
+
+
+def _next_generation_key(keys: list[str]) -> str:
+    global _next_generation_key_index
+    with _generation_rotation_lock:
+        index = _next_generation_key_index % len(keys)
+        _next_generation_key_index = (index + 1) % len(keys)
+    return keys[index]
 
 
 def _system_prompt(retrieved_rules: list[dict]) -> str:
@@ -96,25 +113,15 @@ def _generate_response(
     request: AnalyzeRequest,
     retrieved_rules: list[dict],
 ) -> AnalyzeResponse:
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key:
+    api_keys = get_api_keys()
+    if not api_keys:
         raise HTTPException(
             status_code=500,
-            detail="GEMINI_API_KEY is not configured.",
+            detail="Gemini API keys are not configured.",
         )
 
     import google.generativeai as genai
 
-    genai.configure(api_key=api_key)
-    model = genai.GenerativeModel(
-        model_name="gemini-2.5-flash",
-        system_instruction=_system_prompt(retrieved_rules),
-        generation_config={
-            "temperature": 0.0,
-            "response_mime_type": "application/json",
-            "response_schema": _gemini_response_schema(),
-        },
-    )
     contents = json.dumps(
         {
             "sent_by": request.sent_by,
@@ -123,14 +130,45 @@ def _generate_response(
         },
         ensure_ascii=False,
     )
-    result = model.generate_content(contents)
-    parsed = getattr(result, "parsed", None)
-    if parsed is not None:
-        return AnalyzeResponse.model_validate(parsed)
-    response_text = getattr(result, "text", None)
-    if not isinstance(response_text, str) or not response_text.strip():
-        raise ValueError("Analysis provider returned no structured response")
-    return AnalyzeResponse.model_validate_json(response_text)
+    for _ in range(len(api_keys)):
+        api_key = _next_generation_key(api_keys)
+        try:
+            with genai_config_lock:
+                genai.configure(api_key=api_key)
+                model = genai.GenerativeModel(
+                    model_name="gemini-2.5-flash",
+                    system_instruction=_system_prompt(retrieved_rules),
+                    generation_config={
+                        "temperature": 0.0,
+                        "response_mime_type": "application/json",
+                        "response_schema": _gemini_response_schema(),
+                    },
+                )
+                result = model.generate_content(contents)
+        except Exception as error:
+            if is_quota_error(error):
+                continue
+            raise HTTPException(
+                status_code=502,
+                detail="The analysis service could not process the request.",
+            ) from None
+        try:
+            parsed = getattr(result, "parsed", None)
+            if parsed is not None:
+                return AnalyzeResponse.model_validate(parsed)
+            response_text = getattr(result, "text", None)
+            if not isinstance(response_text, str) or not response_text.strip():
+                raise ValueError("Analysis provider returned no structured response")
+            return AnalyzeResponse.model_validate_json(response_text)
+        except Exception:
+            raise HTTPException(
+                status_code=502,
+                detail="The analysis service returned an invalid response.",
+            ) from None
+    raise HTTPException(
+        status_code=503,
+        detail="All configured Gemini API keys are rate-limited or quota-exhausted.",
+    )
 
 
 def _preserve_quote_lock(
