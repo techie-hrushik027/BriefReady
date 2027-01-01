@@ -17,7 +17,7 @@ const ISSUE_EXPLANATIONS = {
   Missing: 'A decision needed to define this request was not included.',
   Incomplete: 'The statement leaves out detail needed to act on it.',
   Conflicting: 'This statement conflicts with another detail in the request.',
-  Unverifiable: 'This wording could not be matched exactly to the original message.',
+  Unverifiable: 'Contains subjective or unmeasurable claims without a specific number or acceptance target.',
   UnverifiableQuote: 'This wording could not be matched exactly to the original message.',
 }
 
