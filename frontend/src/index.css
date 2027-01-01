@@ -1,7 +1,63 @@
 @import "tailwindcss";
 
+@theme {
+  --color-canvas: #1F3D2B;
+  --color-surface-recessed: #173021;
+  --color-divider: #264934;
+  --color-sand: #E8DCC4;
+  --color-sand-muted: rgba(232, 220, 196, 0.72);
+  --color-sand-border: rgba(232, 220, 196, 0.22);
+  --color-accent: #8B5CF6;
+  --color-accent-hover: #7C3AED;
+
+  --font-display: Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@utility quote-confirmed {
+  background-color: #315a3f;
+  color: var(--color-sand);
+}
+
+@utility quote-unclear {
+  background-color: #5b4a2f;
+  color: var(--color-sand);
+}
+
+@utility redaction-tag {
+  font-family: var(--font-mono);
+}
+
+@utility requirement-id {
+  font-family: var(--font-mono);
+}
+
 @layer base {
+  html,
   body {
-    @apply bg-slate-950 text-slate-100 antialiased;
+    min-height: 100%;
+    background-color: #1F3D2B;
+    color: #E8DCC4;
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
   }
 }
