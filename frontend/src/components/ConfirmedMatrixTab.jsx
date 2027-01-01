@@ -396,7 +396,7 @@ function ConfirmedMatrixTab({ data }) {
       <div
         role="tablist"
         aria-label="Requirement status"
-        className="flex flex-wrap gap-2"
+        className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap"
       >
         {REQUIREMENT_TABS.map((tab, index) => (
           <button
@@ -412,7 +412,7 @@ function ConfirmedMatrixTab({ data }) {
             tabIndex={activeTab === tab.id ? 0 : -1}
             onClick={() => setActiveTab(tab.id)}
             onKeyDown={(event) => handleTabKeyDown(event, index)}
-            className={`relative z-10 cursor-pointer rounded-full border px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 ${
+            className={`relative z-10 w-full min-w-0 cursor-pointer rounded-full border px-3 py-2 text-center text-xs font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 sm:w-auto sm:px-4 sm:text-sm ${
               activeTab === tab.id
                 ? 'border-accent bg-accent text-white'
                 : 'border-[rgba(31,61,43,0.2)] bg-sand text-canvas hover:bg-[#F5EFE2]'

@@ -33,14 +33,19 @@
   select,
   input[type="checkbox"],
   [role="tab"],
+  [role="button"],
   summary {
     cursor: pointer;
     position: relative;
+    touch-action: manipulation;
   }
 
   button:focus-visible,
   a[href]:focus-visible,
+  select:focus-visible,
+  input[type="checkbox"]:focus-visible,
   [role="tab"]:focus-visible,
+  [role="button"]:focus-visible,
   summary:focus-visible {
     z-index: 2;
   }
@@ -55,37 +60,42 @@
   a[href],
   summary,
   [role="tab"],
-  [role="button"],
-  [class~="rounded-lg"],
-  [class~="rounded-md"],
-  .interactive-card {
+  [role="button"] {
     transition:
-      transform 180ms ease,
-      box-shadow 180ms ease,
-      background-color 180ms ease,
-      border-color 180ms ease;
+      transform 200ms ease,
+      box-shadow 200ms ease,
+      color 200ms ease,
+      background-color 200ms ease,
+      border-color 200ms ease;
   }
 
-  button:not(:disabled):hover,
-  a[href]:hover,
-  summary:hover,
-  [role="tab"]:hover,
-  [role="button"]:hover,
-  [class~="rounded-lg"]:hover,
-  [class~="rounded-md"]:hover,
-  .interactive-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 16px rgba(10, 22, 15, 0.18);
+  .interactive-card {
+    transition:
+      box-shadow 200ms ease,
+      border-color 200ms ease;
+  }
+
+  @media (hover: hover) {
+    button:not(:disabled):hover,
+    a[href]:hover,
+    summary:hover,
+    [role="tab"]:hover,
+    [role="button"]:hover {
+      z-index: 2;
+      transform: translate3d(0, -2px, 0);
+      box-shadow: 0 8px 16px rgba(10, 22, 15, 0.18);
+    }
+
+    .interactive-card:hover {
+      box-shadow: 0 6px 12px rgba(10, 22, 15, 0.12);
+    }
   }
 
   button:not(:disabled):active,
   a[href]:active,
   summary:active,
   [role="tab"]:active,
-  [role="button"]:active,
-  [class~="rounded-lg"]:active,
-  [class~="rounded-md"]:active,
-  .interactive-card:active {
+  [role="button"]:active {
     transform: scale(0.98);
   }
 
@@ -104,5 +114,32 @@
       opacity: 1;
       transform: translateY(0);
     }
+  }
+
+  @media (min-width: 640px) {
+    body::before {
+      animation: ambient-flake-drift 32s linear infinite;
+      will-change: transform;
+    }
+
+    @keyframes ambient-flake-drift {
+      to {
+        transform: translate3d(0, -240px, 0);
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+    transition: none !important;
   }
 }

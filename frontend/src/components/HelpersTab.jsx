@@ -493,7 +493,7 @@ function HelpersTab({ data, resetKey }) {
       <div
         role="tablist"
         aria-label="Expert helper sections"
-        className="flex flex-wrap border-b border-[rgba(31,61,43,0.14)]"
+        className="grid grid-cols-2 gap-1 border-b border-[rgba(31,61,43,0.14)] sm:flex sm:flex-wrap sm:gap-0"
       >
         {HELPER_TABS.map((tab, index) => (
           <button
@@ -509,7 +509,7 @@ function HelpersTab({ data, resetKey }) {
             tabIndex={activeTab === tab.id ? 0 : -1}
             onClick={() => setActiveTab(tab.id)}
             onKeyDown={(event) => handleTabKeyDown(event, index)}
-            className={`relative z-10 cursor-pointer border-b-2 px-4 py-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-[-2px] ${
+            className={`relative z-10 w-full min-w-0 cursor-pointer border-b-2 px-2 py-3 text-center text-xs font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-[-2px] sm:w-auto sm:px-4 sm:py-4 sm:text-sm ${
               activeTab === tab.id
                 ? 'border-accent text-canvas'
                 : 'border-transparent text-canvas/70 hover:text-canvas'
@@ -565,7 +565,7 @@ function HelpersTab({ data, resetKey }) {
                 {componentName}
               </span>
             </p>
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold text-canvas">
                 FACTOR {evaluation.step + 1} OF {MAKE_BUY_FACTORS.length}
               </p>
@@ -575,7 +575,7 @@ function HelpersTab({ data, resetKey }) {
                 aria-valuemin={1}
                 aria-valuemax={MAKE_BUY_FACTORS.length}
                 aria-valuenow={evaluation.step + 1}
-                className="h-2 w-2/3 overflow-hidden rounded-full bg-[rgba(31,61,43,0.14)]"
+                className="h-2 w-full overflow-hidden rounded-full bg-[rgba(31,61,43,0.14)] sm:w-2/3"
               >
                 <span
                   className="block h-full rounded-full bg-accent transition-[width] duration-200"
@@ -799,7 +799,7 @@ function HelpersTab({ data, resetKey }) {
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold text-canvas">
                 STEP {current.manualStep + 1} OF 3
               </p>
@@ -809,7 +809,7 @@ function HelpersTab({ data, resetKey }) {
                 aria-valuemin={1}
                 aria-valuemax={3}
                 aria-valuenow={current.manualStep + 1}
-                className="h-2 w-2/3 overflow-hidden rounded-full bg-[rgba(31,61,43,0.14)]"
+                className="h-2 w-full overflow-hidden rounded-full bg-[rgba(31,61,43,0.14)] sm:w-2/3"
               >
                 <span
                   className="block h-full rounded-full bg-accent transition-[width] duration-200"
@@ -830,7 +830,7 @@ function HelpersTab({ data, resetKey }) {
                   Step 1: Complexity counts
                 </h5>
                 <div className="mt-4">
-                  <table className="w-full table-fixed border-collapse text-left text-sm">
+                  <table className="hidden w-full table-fixed border-collapse text-left text-sm sm:table">
                     <thead>
                       <tr className="border-b border-[rgba(31,61,43,0.14)]">
                         <th scope="col" className="w-[40%] py-2 font-semibold">
@@ -891,6 +891,46 @@ function HelpersTab({ data, resetKey }) {
                       ))}
                     </tbody>
                   </table>
+                  <div className="space-y-3 sm:hidden">
+                    {FUNCTION_POINT_TYPES.map(({ id, label, weights }) => (
+                      <fieldset
+                        key={id}
+                        className="min-w-0 rounded-sm border border-[rgba(31,61,43,0.14)] bg-sand p-3"
+                      >
+                        <legend className="px-1 text-sm font-semibold text-canvas">
+                          {label}
+                        </legend>
+                        <div className="grid grid-cols-3 gap-2">
+                          {COMPLEXITY_LEVELS.map((level) => (
+                            <label key={level} className="min-w-0">
+                              <span className="mb-1 block text-xs font-medium text-canvas/75">
+                                {level} ({weights[level]})
+                              </span>
+                              <input
+                                type="number"
+                                min="0"
+                                step="1"
+                                inputMode="numeric"
+                                aria-label={`${label}, ${level} count, weight ${weights[level]}`}
+                                value={countAtLevel(
+                                  current.manualCounts,
+                                  id,
+                                  level,
+                                )}
+                                onChange={(event) =>
+                                  updateManualCount(
+                                    `${id}-${level}`,
+                                    event.target.value,
+                                  )
+                                }
+                                className="w-full min-w-0 rounded-sm border border-[rgba(31,61,43,0.2)] bg-[#F5EFE2] px-1 py-2 text-center text-sm text-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+                              />
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    ))}
+                  </div>
                   <p className="mt-4 text-sm leading-relaxed text-canvas/75">
                     Weights per Low / Average / High: EI 3 / 4 / 6, EO 4 / 5 /
                     7, EQ 3 / 4 / 6, ILF 7 / 10 / 15, EIF 5 / 7 / 10.

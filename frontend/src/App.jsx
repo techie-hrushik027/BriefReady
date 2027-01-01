@@ -113,7 +113,7 @@ function App() {
   return (
     <div className="min-h-screen bg-transparent text-sand">
       <header className="border-b border-divider bg-canvas">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex size-10 items-center justify-center rounded-sm border border-sand-border bg-sand font-display text-sm font-bold text-canvas">
               BR
@@ -159,7 +159,7 @@ function App() {
 
       <section
         aria-labelledby="hero-heading"
-        className="mx-auto max-w-6xl px-6 py-14 text-center sm:py-16"
+        className="mx-auto max-w-6xl px-4 py-14 text-center sm:px-6 sm:py-16"
       >
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sand-muted">
           Quote-Locked <span aria-hidden="true">·</span> Client-Side Redaction{' '}
@@ -202,7 +202,7 @@ function App() {
 
       <main
         id="workspace"
-        className="mx-auto max-w-6xl scroll-mt-6 space-y-6 px-6 pb-14"
+        className="mx-auto max-w-6xl scroll-mt-6 space-y-6 px-4 pb-14 sm:px-6"
       >
         {currentView === 'brief' ? (
           <section
@@ -274,7 +274,7 @@ function App() {
       <footer className="border-t border-divider bg-canvas">
         <nav
           aria-label="Legal and contact"
-          className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-6 py-6 text-sm text-sand-muted"
+          className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-6 text-sm text-sand-muted sm:px-6"
         >
           <button
             type="button"

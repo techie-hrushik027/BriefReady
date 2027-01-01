@@ -71,10 +71,10 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
 
   return (
     <section
-      className="flex min-h-[420px] flex-col rounded-lg border border-[rgba(232,220,196,0.45)] bg-sand p-6 text-canvas shadow-[0_18px_40px_-18px_rgba(10,22,15,0.55)] sm:p-7"
+      className="flex min-h-[420px] min-w-0 flex-col rounded-lg border border-[rgba(232,220,196,0.45)] bg-sand p-4 text-canvas shadow-[0_18px_40px_-18px_rgba(10,22,15,0.55)] sm:p-6 lg:p-7"
       aria-label="Results workspace"
     >
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-canvas/70">
             ANALYSIS RESULTS
@@ -83,7 +83,7 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
             RESULTS WORKSPACE
           </h2>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-start gap-2 sm:justify-end">
           {hasData && (
             <button
               type="button"
@@ -127,11 +127,11 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
           </p>
         </div>
       ) : (
-        <div className="mt-5">
+        <div className="mt-5 min-w-0">
           <div
             role="tablist"
             aria-label="Results sections"
-            className="flex flex-wrap border-b border-[rgba(31,61,43,0.14)]"
+            className="grid w-full grid-cols-2 gap-1 border-b border-[rgba(31,61,43,0.14)] sm:flex sm:flex-wrap sm:gap-0"
           >
             {TABS.map((tab, index) => (
               <button
@@ -147,7 +147,7 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
                 tabIndex={activeTab === tab.id ? 0 : -1}
                 onClick={() => setActiveTab(tab.id)}
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
-                className={`relative z-10 cursor-pointer border-b-2 px-4 py-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-[-2px] ${
+                className={`relative z-10 w-full min-w-0 cursor-pointer border-b-2 px-2 py-3 text-center text-xs font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-[-2px] sm:w-auto sm:px-4 sm:py-4 sm:text-sm ${
                   activeTab === tab.id
                     ? 'border-accent text-canvas'
                     : 'border-transparent text-canvas/70 hover:text-canvas'
@@ -164,7 +164,7 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
             aria-labelledby="tab-requirements"
             tabIndex={0}
             hidden={activeTab !== 'requirements'}
-            className="pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+            className="min-w-0 pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
           >
             <ConfirmedMatrixTab data={data} />
           </div>
@@ -174,7 +174,7 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
             aria-labelledby="tab-editable"
             tabIndex={0}
             hidden={activeTab !== 'editable'}
-            className="pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+            className="min-w-0 pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
           >
             <EditableBriefTab
               data={data}
@@ -187,7 +187,7 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
             aria-labelledby="tab-rewrites"
             tabIndex={0}
             hidden={activeTab !== 'rewrites'}
-            className="pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+            className="min-w-0 pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
           >
             <RewritesQuestionsTab
               unclear={data.unclear}
@@ -200,7 +200,7 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
             aria-labelledby="tab-helpers"
             tabIndex={0}
             hidden={activeTab !== 'helpers'}
-            className="pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+            className="min-w-0 pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
           >
             <HelpersTab data={data} resetKey={helpersResetKey} />
           </div>

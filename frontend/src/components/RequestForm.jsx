@@ -85,7 +85,7 @@ function RequestForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-lg border border-[rgba(232,220,196,0.45)] bg-sand p-6 text-canvas shadow-[0_18px_40px_-18px_rgba(10,22,15,0.55)] sm:p-7"
+      className="rounded-lg border border-[rgba(232,220,196,0.45)] bg-sand p-4 text-canvas shadow-[0_18px_40px_-18px_rgba(10,22,15,0.55)] sm:p-6 lg:p-7"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
