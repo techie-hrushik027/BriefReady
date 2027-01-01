@@ -96,7 +96,9 @@ function OriginalRequestPanel({
         <mark
           key={`${range.start}:${range.end}:${range.tone}`}
           className={`rounded-sm ${
-            range.tone === 'confirmed' ? 'quote-confirmed' : 'quote-unclear'
+            range.tone === 'confirmed'
+            ? 'bg-[#C2D3B7] text-[#1F3D2B]'
+            : 'bg-[#D7BE8F] text-[#342914]'
           }`}
         >
           {renderTextWithRedactionTags(
@@ -119,21 +121,23 @@ function OriginalRequestPanel({
   }
 
   return (
-    <section className="rounded-md border border-divider bg-canvas p-4 sm:p-5">
+    <section className="rounded-lg border border-[rgba(232,220,196,0.45)] bg-sand p-6 text-canvas shadow-[0_18px_40px_-18px_rgba(10,22,15,0.55)] sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-sand">Original request</h2>
-          <p className="mt-1 text-xs text-sand-muted">
+          <h2 className="font-display text-base font-semibold">
+            Original request
+          </h2>
+          <p className="mt-1 text-xs text-canvas/75">
             Redacted text submitted for analysis
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          <span className="rounded-sm border border-sand-border bg-surface-recessed px-2 py-1 text-xs font-medium text-sand">
+          <span className="rounded-sm bg-accent px-2 py-1 text-xs font-semibold text-black">
             {redactionCount} {redactionCount === 1 ? 'item' : 'items'} redacted
             locally
           </span>
           {downgradedCount > 0 && (
-            <span className="rounded-sm border border-sand-border bg-surface-recessed px-2 py-1 text-xs font-medium text-sand">
+            <span className="rounded-sm border border-[#D6C6A8] bg-[#E9D5AB] px-2 py-1 text-xs font-semibold text-[#342914]">
               {downgradedCount}{' '}
               {downgradedCount === 1 ? 'quote' : 'quotes'} downgraded
             </span>
@@ -141,17 +145,23 @@ function OriginalRequestPanel({
         </div>
       </div>
 
-      <div className="mt-4 min-h-36 whitespace-pre-wrap break-words rounded-sm border border-sand-border bg-surface-recessed p-3 text-sm leading-6 text-sand">
+      <div className="mt-4 min-h-36 whitespace-pre-wrap break-words rounded-sm border border-[rgba(31,61,43,0.14)] bg-sand p-4 text-sm leading-relaxed text-canvas">
         {content}
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-sand-muted">
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-canvas/75">
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-sm quote-confirmed" aria-hidden="true" />
+          <span
+            className="size-2 rounded-sm bg-[#C2D3B7]"
+            aria-hidden="true"
+          />
           Confirmed Quote
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-sm quote-unclear" aria-hidden="true" />
+          <span
+            className="size-2 rounded-sm bg-[#D7BE8F]"
+            aria-hidden="true"
+          />
           Unclear / Unverified
         </span>
       </div>

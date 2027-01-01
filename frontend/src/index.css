@@ -44,6 +44,27 @@
   body {
     margin: 0;
     font-family: var(--font-sans);
+    background-color: #1F3D2B;
+    background-image:
+      radial-gradient(
+        ellipse 78% 72% at 50% 28%,
+        rgba(139, 92, 246, 0.18) 0%,
+        rgba(31, 61, 43, 0) 100%
+      ),
+      radial-gradient(
+        circle,
+        rgba(232, 220, 196, 0.16) 0.55px,
+        transparent 0.9px
+      ),
+      radial-gradient(
+        circle,
+        rgba(232, 220, 196, 0.1) 0.45px,
+        transparent 0.8px
+      ),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 220'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.84' numOctaves='3' stitchTiles='stitch' result='noise'/%3E%3CfeColorMatrix in='noise' type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)' opacity='.16'/%3E%3C/svg%3E");
+    background-position: top center, 0 0, 7px 11px, top left;
+    background-repeat: no-repeat, repeat, repeat, repeat;
+    background-size: 100% 980px, 13px 17px, 19px 23px, 220px 220px;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;

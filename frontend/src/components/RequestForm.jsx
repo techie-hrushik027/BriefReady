@@ -15,16 +15,20 @@ const READ_BY_OPTIONS = ['Developer', 'Tech Lead', 'Designer', 'Agency', 'Other'
 function SelectField({ id, label, value, options, onChange, disabled }) {
   return (
     <label className="block space-y-1.5" htmlFor={id}>
-      <span className="text-sm font-medium text-sand">{label}</span>
+      <span className="text-sm font-medium text-canvas">{label}</span>
       <select
         id={id}
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
-        className="w-full rounded-sm border border-sand-border bg-surface-recessed px-3 py-2.5 text-sm text-sand focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed"
+        className="w-full rounded-sm border border-[#D6C6A8] bg-[#F5EFE2] px-3 py-2.5 text-sm text-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed"
       >
         {options.map((option) => (
-          <option key={option} value={option} className="bg-surface-recessed text-sand">
+          <option
+            key={option}
+            value={option}
+            className="bg-[#F5EFE2] text-canvas"
+          >
             {option}
           </option>
         ))}
@@ -43,10 +47,9 @@ function RequestForm({
   onSubmit,
   onReset,
   isLoading,
-  isAnalyzing = false,
 }) {
   const submitGuard = useRef(false)
-  const loading = isLoading ?? isAnalyzing
+  const loading = Boolean(isLoading)
 
   function handleSubmit(event) {
     if (loading || submitGuard.current) {
@@ -73,14 +76,14 @@ function RequestForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-md border border-divider bg-canvas p-4 sm:p-5"
+      className="rounded-lg border border-[rgba(232,220,196,0.45)] bg-sand p-6 text-canvas shadow-[0_18px_40px_-18px_rgba(10,22,15,0.55)] sm:p-7"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-sand-muted">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-canvas/75">
             New brief
           </p>
-          <h2 className="mt-1.5 text-lg font-semibold text-sand">
+          <h2 className="mt-1.5 font-display text-lg font-semibold">
             Paste a project request
           </h2>
         </div>
@@ -88,14 +91,14 @@ function RequestForm({
           type="button"
           onClick={() => setRawText(SAMPLE_BRIEF)}
           disabled={loading}
-          className="rounded-sm border border-sand-border px-3 py-2 text-xs font-medium text-sand-muted transition-colors hover:border-sand hover:text-sand focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed"
+          className="rounded-sm border border-[#D6C6A8] px-3 py-2 text-xs font-medium text-canvas transition-colors hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed"
         >
           Load sample brief
         </button>
       </div>
 
       <label className="mt-4 block space-y-1.5" htmlFor="raw-request">
-        <span className="text-sm font-medium text-sand">Client message</span>
+        <span className="text-sm font-medium text-canvas">Client message</span>
         <textarea
           id="raw-request"
           value={rawText}
@@ -106,7 +109,7 @@ function RequestForm({
           required
           disabled={loading}
           aria-describedby="request-character-count"
-          className="w-full resize-y rounded-sm border border-sand-border bg-surface-recessed px-3 py-2.5 text-sm leading-6 text-sand placeholder:text-sand-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed"
+          className="w-full resize-y rounded-sm border border-[#D6C6A8] bg-[#F5EFE2] px-3 py-2.5 text-sm leading-relaxed text-canvas placeholder:text-canvas/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed"
         />
       </label>
 
@@ -114,7 +117,7 @@ function RequestForm({
         <span
           id="request-character-count"
           aria-live="polite"
-          className="text-xs tabular-nums text-sand-muted"
+          className="font-mono text-xs tabular-nums text-canvas/75"
         >
           {rawText.length} / 12000
         </span>
@@ -144,7 +147,7 @@ function RequestForm({
           type="submit"
           disabled={loading || !rawText.trim()}
           aria-busy={loading}
-          className="min-h-10 rounded-sm bg-accent px-4 py-2 text-sm font-bold text-black transition-colors hover:bg-accent-hover hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:bg-divider disabled:text-sand"
+          className="min-h-11 rounded-sm bg-accent px-4 py-2 text-xl font-bold text-white transition-colors hover:bg-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-75"
         >
           {loading ? 'Analyzing...' : 'Analyze Brief'}
         </button>
@@ -152,13 +155,13 @@ function RequestForm({
           type="button"
           onClick={onReset}
           disabled={loading}
-          className="min-h-10 rounded-sm border border-sand-border px-4 py-2 text-sm font-medium text-sand-muted transition-colors hover:border-sand hover:text-sand focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed"
+          className="min-h-10 rounded-sm border border-[#D6C6A8] px-4 py-2 text-sm font-medium text-canvas transition-colors hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed"
         >
           Reset
         </button>
       </div>
 
-      <p className="mt-4 border-t border-divider pt-3 text-xs leading-5 text-sand-muted">
+      <p className="mt-4 border-t border-[rgba(31,61,43,0.14)] pt-3 text-xs leading-relaxed text-canvas/80">
         Sensitive details are redacted in your browser before sending. The
         server stores no session data.
       </p>
