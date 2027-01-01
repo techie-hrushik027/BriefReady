@@ -1,4 +1,8 @@
 function findQuoteRanges(text, confirmed, unclear) {
+  if (typeof text !== 'string') {
+    return null
+  }
+
   const quotes = [
     ...(Array.isArray(confirmed)
       ? confirmed.map((item) => ({ quote: item?.exact_quote, tone: 'confirmed' }))
@@ -10,7 +14,7 @@ function findQuoteRanges(text, confirmed, unclear) {
   const ranges = new Map()
 
   for (const { quote, tone } of quotes) {
-    if (typeof quote !== 'string' || !quote) {
+    if (typeof quote !== 'string' || !quote.trim()) {
       return null
     }
 
@@ -47,6 +51,20 @@ function findQuoteRanges(text, confirmed, unclear) {
   return orderedRanges
 }
 
+function renderTextWithRedactionTags(text, keyPrefix) {
+  return text.split(/(\[REDACTED_\d+\])/g).map((part, index) => {
+    if (/^\[REDACTED_\d+\]$/.test(part)) {
+      return (
+        <code key={`${keyPrefix}-${index}`} className="redaction-tag">
+          {part}
+        </code>
+      )
+    }
+
+    return part
+  })
+}
+
 function OriginalRequestPanel({
   redactedText,
   confirmed,
@@ -54,62 +72,68 @@ function OriginalRequestPanel({
   redactionCount = 0,
   downgradedCount = 0,
 }) {
-  const ranges = findQuoteRanges(redactedText, confirmed, unclear)
+  const safeText = typeof redactedText === 'string' ? redactedText : ''
+  const ranges = findQuoteRanges(safeText, confirmed, unclear)
   let content
 
-  if (!redactedText) {
-    content = (
-      <p className="text-sm leading-6 text-slate-500">
-        Submit a request to preview the redacted text sent for analysis.
-      </p>
-    )
+  if (!safeText) {
+    content = 'Submit a request to preview the redacted text sent for analysis.'
   } else if (!ranges || ranges.length === 0) {
-    content = <>{redactedText}</>
+    content = renderTextWithRedactionTags(safeText, 'plain')
   } else {
     const parts = []
     let cursor = 0
     for (const range of ranges) {
       if (range.start > cursor) {
-        parts.push(redactedText.slice(cursor, range.start))
+        parts.push(
+          ...renderTextWithRedactionTags(
+            safeText.slice(cursor, range.start),
+            `before-${range.start}`,
+          ),
+        )
       }
       parts.push(
         <mark
           key={`${range.start}:${range.end}:${range.tone}`}
-          className={`rounded px-0.5 ${
-            range.tone === 'confirmed'
-              ? 'bg-emerald-500/20 text-emerald-200'
-              : 'bg-amber-500/20 text-amber-200'
+          className={`rounded-sm ${
+            range.tone === 'confirmed' ? 'quote-confirmed' : 'quote-unclear'
           }`}
         >
-          {redactedText.slice(range.start, range.end)}
+          {renderTextWithRedactionTags(
+            safeText.slice(range.start, range.end),
+            `quote-${range.start}`,
+          )}
         </mark>,
       )
       cursor = range.end
     }
-    if (cursor < redactedText.length) {
-      parts.push(redactedText.slice(cursor))
+    if (cursor < safeText.length) {
+      parts.push(
+        ...renderTextWithRedactionTags(
+          safeText.slice(cursor),
+          `after-${cursor}`,
+        ),
+      )
     }
-    content = <>{parts}</>
+    content = parts
   }
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-slate-900/40 p-5 sm:p-6">
+    <section className="rounded-md border border-divider bg-canvas p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-white">
-            Original request
-          </h2>
-          <p className="mt-1 text-xs text-slate-500">
+          <h2 className="text-base font-semibold text-sand">Original request</h2>
+          <p className="mt-1 text-xs text-sand-muted">
             Redacted text submitted for analysis
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <span className="rounded-full border border-cyan-300/15 bg-cyan-300/[0.06] px-2.5 py-1 text-[11px] font-medium text-cyan-100/80">
+        <div className="flex flex-wrap gap-1.5">
+          <span className="rounded-sm border border-sand-border bg-surface-recessed px-2 py-1 text-xs font-medium text-sand">
             {redactionCount} {redactionCount === 1 ? 'item' : 'items'} redacted
             locally
           </span>
           {downgradedCount > 0 && (
-            <span className="rounded-full border border-amber-300/15 bg-amber-300/[0.06] px-2.5 py-1 text-[11px] font-medium text-amber-100/80">
+            <span className="rounded-sm border border-sand-border bg-surface-recessed px-2 py-1 text-xs font-medium text-sand">
               {downgradedCount}{' '}
               {downgradedCount === 1 ? 'quote' : 'quotes'} downgraded
             </span>
@@ -117,17 +141,17 @@ function OriginalRequestPanel({
         </div>
       </div>
 
-      <div className="mt-4 min-h-36 whitespace-pre-wrap break-words rounded-xl border border-white/[0.07] bg-slate-950/70 p-4 text-sm leading-6 text-slate-300">
+      <div className="mt-4 min-h-36 whitespace-pre-wrap break-words rounded-sm border border-sand-border bg-surface-recessed p-3 text-sm leading-6 text-sand">
         {content}
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-slate-400">
-        <span className="inline-flex items-center gap-2">
-          <span className="size-2 rounded-sm bg-emerald-400/70" />
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-sand-muted">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="size-2 rounded-sm quote-confirmed" aria-hidden="true" />
           Confirmed Quote
         </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="size-2 rounded-sm bg-amber-400/70" />
+        <span className="inline-flex items-center gap-1.5">
+          <span className="size-2 rounded-sm quote-unclear" aria-hidden="true" />
           Unclear / Unverified
         </span>
       </div>
