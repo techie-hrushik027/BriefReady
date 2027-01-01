@@ -9,8 +9,17 @@ Our budget is about $4,000, but I need to confirm that with my co-founder. We ha
 Thanks,
 Priya`
 
-const SENT_BY_OPTIONS = ['Client', 'Product Manager', 'Founder', 'Other']
-const READ_BY_OPTIONS = ['Developer', 'Tech Lead', 'Designer', 'Agency', 'Other']
+const ROLE_OPTIONS = [
+  { label: 'Client', value: 'Client' },
+  { label: 'Founder / Stakeholder', value: 'Founder / Stakeholder' },
+  { label: 'Product Manager', value: 'Product Manager' },
+  { label: 'Developer', value: 'Developer' },
+  { label: 'Freelancer / Agency Lead', value: 'Freelancer / Agency Lead' },
+  { label: 'Designer', value: 'Designer' },
+  { label: 'QA / Tester', value: 'QA / Tester' },
+  { label: 'Student / Teammate', value: 'Student / Teammate' },
+  { label: 'Other (auto-detect)', value: 'Other' },
+]
 
 function SelectField({ id, label, value, options, onChange, disabled }) {
   return (
@@ -25,11 +34,11 @@ function SelectField({ id, label, value, options, onChange, disabled }) {
       >
         {options.map((option) => (
           <option
-            key={option}
-            value={option}
+            key={option.value}
+            value={option.value}
             className="bg-[#F5EFE2] text-canvas"
           >
-            {option}
+            {option.label}
           </option>
         ))}
       </select>
@@ -87,6 +96,10 @@ function RequestForm({
             Paste a project request
           </h2>
         </div>
+        <p className="mt-4 text-sm leading-relaxed text-canvas/75">
+          Non-technical roles default to User View. Technical roles default to
+          System View.
+        </p>
         <button
           type="button"
           onClick={() => setRawText(SAMPLE_BRIEF)}
@@ -128,7 +141,7 @@ function RequestForm({
           id="sent-by"
           label="Sent by"
           value={sentBy}
-          options={SENT_BY_OPTIONS}
+          options={ROLE_OPTIONS}
           onChange={setSentBy}
           disabled={loading}
         />
@@ -136,7 +149,7 @@ function RequestForm({
           id="read-by"
           label="Read by"
           value={readBy}
-          options={READ_BY_OPTIONS}
+          options={ROLE_OPTIONS}
           onChange={setReadBy}
           disabled={loading}
         />

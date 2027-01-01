@@ -68,6 +68,7 @@ function App() {
   const [analysis, setAnalysis] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
+  const [currentView, setCurrentView] = useState('brief')
   const [activePolicy, setActivePolicy] = useState(null)
   const closePolicy = useCallback(() => setActivePolicy(null), [])
 
@@ -95,6 +96,7 @@ function App() {
       )
     } finally {
       setIsLoading(false)
+      setCurrentView('results')
     }
   }
 
@@ -105,6 +107,7 @@ function App() {
     setRedaction(null)
     setAnalysis(null)
     setError('')
+    setCurrentView('brief')
   }
 
   return (
@@ -199,41 +202,73 @@ function App() {
 
       <main
         id="workspace"
-        className="mx-auto grid max-w-6xl scroll-mt-6 grid-cols-1 gap-5 px-6 pb-14 lg:grid-cols-[minmax(0,1.08fr)_minmax(320px,0.92fr)] lg:gap-7"
+        className="mx-auto max-w-6xl scroll-mt-6 space-y-6 px-6 pb-14"
       >
-        <section className="space-y-5" aria-label="Request input">
-          <RequestForm
-            rawText={rawText}
-            setRawText={setRawText}
-            sentBy={sentBy}
-            setSentBy={setSentBy}
-            readBy={readBy}
-            setReadBy={setReadBy}
-            onSubmit={handleAnalyze}
-            onReset={handleReset}
-            isLoading={isLoading}
-          />
-
-          <OriginalRequestPanel
-            originalText={rawText}
-            redactedText={redaction?.redactedText ?? ''}
-            redactionMap={redaction?.redactionMap}
-            confirmed={analysis?.confirmed}
-            unclear={analysis?.unclear}
-            redactionCount={redaction?.count ?? 0}
-            downgradedCount={
-              analysis?.unclear?.filter((item) =>
-                item.triggered_rules?.includes('QUOTE_LOCK_GATE'),
-              ).length ?? 0
-            }
-          />
-        </section>
-
-        <ResultsWorkspace
-          data={analysis}
-          isLoading={isLoading}
-          error={error}
-        />
+        {currentView === 'brief' ? (
+          <section
+            aria-label="Project brief"
+            className="analysis-result-card mx-auto w-full max-w-5xl space-y-6"
+          >
+            <RequestForm
+              rawText={rawText}
+              setRawText={setRawText}
+              sentBy={sentBy}
+              setSentBy={setSentBy}
+              readBy={readBy}
+              setReadBy={setReadBy}
+              onSubmit={handleAnalyze}
+              onReset={handleReset}
+              isLoading={isLoading}
+            />
+            {analysis && (
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setCurrentView('results')}
+                  className="cursor-pointer rounded-sm bg-accent px-6 py-4 text-base font-semibold text-white hover:bg-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+                >
+                  Results Workspace
+                </button>
+              </div>
+            )}
+          </section>
+        ) : (
+          <section
+            aria-label="Results workspace view"
+            className="analysis-result-card space-y-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <button
+                type="button"
+                onClick={() => setCurrentView('brief')}
+                className="cursor-pointer rounded-sm border border-sand-border px-4 py-4 text-sm font-semibold text-sand hover:bg-sand/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+              >
+                ← Back to Project Brief
+              </button>
+              <p className="micro-label text-sand-muted">
+                {analysis ? 'Verified analysis' : 'Analysis status'}
+              </p>
+            </div>
+            <OriginalRequestPanel
+              originalText={rawText}
+              redactedText={redaction?.redactedText ?? ''}
+              redactionMap={redaction?.redactionMap}
+              confirmed={analysis?.confirmed}
+              unclear={analysis?.unclear}
+              redactionCount={redaction?.count ?? 0}
+              downgradedCount={
+                analysis?.unclear?.filter((item) =>
+                  item.triggered_rules?.includes('QUOTE_LOCK_GATE'),
+                ).length ?? 0
+              }
+            />
+            <ResultsWorkspace
+              data={analysis}
+              isLoading={isLoading}
+              error={error}
+            />
+          </section>
+        )}
       </main>
 
       <footer className="border-t border-divider bg-canvas">

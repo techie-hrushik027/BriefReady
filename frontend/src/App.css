@@ -27,6 +27,23 @@
   .interactive-card {
     border-radius: 8px;
   }
+
+  button:not(:disabled),
+  a[href],
+  select,
+  input[type="checkbox"],
+  [role="tab"],
+  summary {
+    cursor: pointer;
+    position: relative;
+  }
+
+  button:focus-visible,
+  a[href]:focus-visible,
+  [role="tab"]:focus-visible,
+  summary:focus-visible {
+    z-index: 2;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -36,6 +53,7 @@
 
   button:not(:disabled),
   a[href],
+  summary,
   [role="tab"],
   [role="button"],
   [class~="rounded-lg"],
@@ -50,6 +68,7 @@
 
   button:not(:disabled):hover,
   a[href]:hover,
+  summary:hover,
   [role="tab"]:hover,
   [role="button"]:hover,
   [class~="rounded-lg"]:hover,
@@ -61,6 +80,7 @@
 
   button:not(:disabled):active,
   a[href]:active,
+  summary:active,
   [role="tab"]:active,
   [role="button"]:active,
   [class~="rounded-lg"]:active,

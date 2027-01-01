@@ -1,193 +1,436 @@
-function formatCertainty(value) {
-  return Number.isFinite(value) ? value.toFixed(2) : 'Not provided'
+import { useRef, useState } from 'react'
+
+const REQUIREMENT_TABS = [
+  { id: 'confirmed', label: 'Confirmed' },
+  { id: 'unclear', label: 'Unclear' },
+  { id: 'missing', label: 'Missing' },
+]
+
+const PRIORITY_LABELS = {
+  P0: 'Blocker',
+  P1: 'Important',
+  P2: 'Nice-to-have',
 }
 
-function RuleList({ rules }) {
-  return Array.isArray(rules) && rules.length > 0 ? rules.join(', ') : 'None'
+const ISSUE_EXPLANATIONS = {
+  Ambiguous: 'The wording could reasonably mean more than one thing.',
+  Missing: 'A decision needed to define this request was not included.',
+  Incomplete: 'The statement leaves out detail needed to act on it.',
+  Conflicting: 'This statement conflicts with another detail in the request.',
+  Unverifiable: 'This wording could not be matched exactly to the original message.',
+  UnverifiableQuote: 'This wording could not be matched exactly to the original message.',
+}
+
+const CERTAINTY_HELP =
+  'Certainty (-1.0 to +1.0) shows how clear this statement is. Below 0.5 needs clarification.'
+
+function getCertainty(value) {
+  if (value === null || value === undefined || value === '') {
+    return null
+  }
+  const number = Number(value)
+  return Number.isFinite(number) ? number : null
+}
+
+function CertaintyBadge({ value }) {
+  const certainty = getCertainty(value)
+  if (certainty === null) {
+    return (
+      <span className="inline-flex rounded-full border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm text-canvas">
+        Certainty: Not provided
+      </span>
+    )
+  }
+  const level =
+    certainty < 0 ? 'Low' : certainty >= 0.75 ? 'High' : 'Medium'
+  return (
+    <span
+      title={CERTAINTY_HELP}
+      className="inline-flex rounded-full border border-[rgba(31,61,43,0.2)] bg-sand px-4 py-2 text-sm font-semibold text-canvas"
+    >
+      Certainty: {level} ({certainty.toFixed(2)})
+    </span>
+  )
+}
+
+function getFlaggedTerms(item) {
+  const directTerms = Array.isArray(item.vague_term)
+    ? item.vague_term
+    : typeof item.vague_term === 'string'
+      ? item.vague_term.split(/[,;|]+/)
+      : []
+  const vagueRules = Array.isArray(item.triggered_rules)
+    ? item.triggered_rules.filter((rule) => /^VAGUE_/i.test(rule))
+    : []
+  const terms = [...directTerms, ...vagueRules]
+    .map((term) =>
+      String(term)
+        .replace(/^(?:VAGUE[_ -]?)+/i, '')
+        .replace(/_/g, ' ')
+        .trim(),
+    )
+    .filter(Boolean)
+
+  return [...new Set(terms.map((term) => term.toLowerCase()))]
+}
+
+function getWhyUnclear(item) {
+  return (
+    ISSUE_EXPLANATIONS[item.issue_type] ||
+    item.undecided_decision ||
+    'The statement needs clarification before it can be confirmed.'
+  )
+}
+
+function getStatement(item, status) {
+  if (status === 'Confirmed') {
+    return item.statement || item.source_quote || 'Statement not provided.'
+  }
+  if (status === 'Unclear') {
+    return item.source_quote || item.statement || 'Statement not provided.'
+  }
+  return (
+    item.client_question ||
+    item.decision_unsettled ||
+    item.category ||
+    'Decision not provided.'
+  )
+}
+
+function TechnicalDetails({ item }) {
+  const rules = Array.isArray(item.triggered_rules) ? item.triggered_rules : []
+  return (
+    <details className="mt-4 rounded-sm border border-[rgba(31,61,43,0.14)] p-4">
+      <summary className="cursor-pointer rounded-sm py-2 text-sm font-semibold text-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+        Technical details
+      </summary>
+      <div className="mt-2 space-y-2 break-words text-sm leading-relaxed text-canvas/75">
+        <p>
+          <span className="font-semibold">Triggered rules:</span>{' '}
+          {rules.length > 0 ? rules.join(', ') : 'None recorded.'}
+        </p>
+        <p>
+          <span className="font-semibold">Reasoning trace:</span>{' '}
+          {item.reasoning_trace || 'None recorded.'}
+        </p>
+      </div>
+    </details>
+  )
+}
+
+function ExtractedStatementSummary({ confirmed, unclear, missing }) {
+  const allStatements = [
+    ...confirmed.map((item, index) => ({
+      item,
+      status: 'Confirmed',
+      key: item.id || `confirmed-${index}`,
+    })),
+    ...unclear.map((item, index) => ({
+      item,
+      status: 'Unclear',
+      key: item.id || `unclear-${index}`,
+    })),
+    ...missing.map((item, index) => ({
+      item,
+      status: 'Missing',
+      key: item.id || `missing-${index}`,
+    })),
+  ]
+  const total = allStatements.length
+
+  return (
+    <section
+      aria-labelledby="extracted-statements-heading"
+      className="interactive-card rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4"
+    >
+      <h3
+        id="extracted-statements-heading"
+        className="font-display text-lg font-semibold text-canvas"
+      >
+        Extracted Statements Summary
+      </h3>
+      <p className="mt-2 break-words text-base leading-relaxed text-canvas">
+        {total} statements extracted from brief -&gt; {confirmed.length} confirmed,{' '}
+        {unclear.length} unclear, {missing.length} missing decisions
+      </p>
+      <details className="mt-4 border-t border-[rgba(31,61,43,0.14)] pt-4">
+        <summary className="cursor-pointer rounded-sm py-2 text-sm font-semibold text-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+          View all {total} extracted statements
+        </summary>
+        {total === 0 ? (
+          <p className="mt-2 text-base text-canvas/75">
+            No statements were extracted from this brief.
+          </p>
+        ) : (
+          <ul className="mt-4 space-y-2">
+            {allStatements.map(({ item, status, key }) => (
+              <li
+                key={`${status}-${key}`}
+                className="flex flex-wrap items-start justify-between gap-4 rounded-sm border border-[rgba(31,61,43,0.14)] bg-sand p-4"
+              >
+                <span className="min-w-0 flex-1 break-words text-base leading-relaxed text-canvas">
+                  {getStatement(item, status)}
+                </span>
+                <span
+                  className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${
+                    status === 'Confirmed'
+                      ? 'border-[rgba(31,61,43,0.2)] bg-[#C2D3B7] text-[#1F3D2B]'
+                      : status === 'Unclear'
+                        ? 'border-[#D7BE8F] bg-[#E9D5AB] text-[#342914]'
+                        : 'border-[rgba(31,61,43,0.2)] text-canvas'
+                  }`}
+                >
+                  {status}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </details>
+    </section>
+  )
+}
+
+function ConfirmedCard({ item }) {
+  return (
+    <li className="interactive-card min-w-0 rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold uppercase tracking-[0.08em] text-canvas/70">
+            {item.category || 'Requirement'}
+          </p>
+          {item.id && (
+            <p className="mt-2 break-all font-mono text-xs text-canvas/70">
+              {item.id}
+            </p>
+          )}
+        </div>
+        <CertaintyBadge value={item.certainty_factor} />
+      </div>
+      <p className="mt-4 break-words text-base leading-relaxed text-canvas">
+        <span className="font-semibold">Statement:</span>{' '}
+        {item.statement || item.source_quote || 'Statement not provided.'}
+      </p>
+      <p className="mt-4 break-words text-base leading-relaxed text-canvas">
+        <span className="font-semibold">Exact quote:</span>{' '}
+        <span className="rounded-sm bg-[#C2D3B7] px-2 py-2 text-[#1F3D2B]">
+          {item.source_quote || 'Quote not provided.'}
+        </span>
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <span
+          title="FR = Feature, NFR = Quality/Constraint"
+          aria-label={`Requirement type ${item.req_type || 'not provided'}. FR = Feature, NFR = Quality/Constraint`}
+          className="cursor-help rounded-full border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas"
+        >
+          Type: {item.req_type || 'Not provided'}
+        </span>
+        <span className="rounded-full border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm text-canvas">
+          View: {item.view_mode || 'Not provided'}
+        </span>
+      </div>
+      <p className="mt-2 text-sm leading-relaxed text-canvas/70">
+        FR = Feature, NFR = Quality/Constraint.
+      </p>
+      <p className="mt-2 text-sm leading-relaxed text-canvas/75">
+        {CERTAINTY_HELP}
+      </p>
+      <TechnicalDetails item={item} />
+    </li>
+  )
+}
+
+function UnclearCard({ item }) {
+  const terms = getFlaggedTerms(item)
+  const whatToClarify =
+    item.undecided_decision ||
+    item.suggested_rewrite?.replace(/^Suggested - not fact:\s*/i, '') ||
+    'Confirm the exact outcome, limits, and acceptance criteria.'
+
+  return (
+    <li className="interactive-card min-w-0 rounded-sm border border-[#D7BE8F] bg-[#F5EFE2] p-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold uppercase tracking-[0.08em] text-canvas/70">
+            {item.issue_type || 'Needs clarification'}
+          </p>
+          {item.id && (
+            <p className="mt-2 break-all font-mono text-xs text-canvas/70">
+              {item.id}
+            </p>
+          )}
+        </div>
+        <CertaintyBadge value={item.certainty_factor} />
+      </div>
+      <p className="mt-4 break-words text-base leading-relaxed text-canvas">
+        <span className="font-semibold">Exact quote:</span>{' '}
+        {item.source_quote || 'Quote not provided.'}
+      </p>
+      <p className="mt-4 text-base leading-relaxed text-canvas">
+        <span className="font-semibold">Why it is unclear:</span>{' '}
+        {getWhyUnclear(item)}
+      </p>
+      <p className="mt-2 text-base leading-relaxed text-canvas">
+        <span className="font-semibold">What to clarify:</span>{' '}
+        {whatToClarify}
+      </p>
+      {terms.length > 0 && (
+        <div className="mt-4">
+          <p className="text-sm font-semibold text-canvas">Flagged words</p>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {terms.map((term) => (
+              <li
+                key={term}
+                className="rounded-full border border-[#D7BE8F] bg-[#E9D5AB] px-4 py-2 text-sm font-semibold text-[#342914]"
+              >
+                [{term}]
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="mt-4 text-sm leading-relaxed text-canvas/75">
+        {CERTAINTY_HELP}
+      </p>
+      <TechnicalDetails item={item} />
+    </li>
+  )
+}
+
+function MissingCard({ item }) {
+  const priority = item.priority || 'P1'
+  return (
+    <li className="interactive-card min-w-0 rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white">
+          {priority} {PRIORITY_LABELS[priority] || 'Important'}
+        </span>
+        <span className="rounded-full border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm text-canvas">
+          {item.question_group || 'General'}
+        </span>
+        <span className="rounded-full border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm text-canvas">
+          {item.status || '[To be confirmed]'}
+        </span>
+      </div>
+      <p className="mt-4 break-words text-base font-semibold text-canvas">
+        {item.category || 'Decision needed'}
+      </p>
+      {item.decision_unsettled && (
+        <p className="mt-2 break-words text-base leading-relaxed text-canvas/80">
+          <span className="font-semibold">Decision to settle:</span>{' '}
+          {item.decision_unsettled}
+        </p>
+      )}
+      <p className="mt-4 break-words text-base leading-relaxed text-canvas">
+        <span className="font-semibold">Question to ask:</span>{' '}
+        {item.client_question || 'Please confirm this decision.'}
+      </p>
+    </li>
+  )
 }
 
 function ConfirmedMatrixTab({ data }) {
-  const confirmed = Array.isArray(data.confirmed) ? data.confirmed : []
-  const unclear = Array.isArray(data.unclear) ? data.unclear : []
-  const missing = Array.isArray(data.missing) ? data.missing : []
+  const confirmed = Array.isArray(data?.confirmed) ? data.confirmed : []
+  const unclear = Array.isArray(data?.unclear) ? data.unclear : []
+  const missing = Array.isArray(data?.missing) ? data.missing : []
+  const [activeTab, setActiveTab] = useState('confirmed')
+  const tabRefs = useRef([])
+  const counts = {
+    confirmed: confirmed.length,
+    unclear: unclear.length,
+    missing: missing.length,
+  }
+  const tabItems = {
+    confirmed,
+    unclear,
+    missing,
+  }
+
+  function handleTabKeyDown(event, currentIndex) {
+    let nextIndex
+    if (event.key === 'ArrowRight') {
+      nextIndex = (currentIndex + 1) % REQUIREMENT_TABS.length
+    } else if (event.key === 'ArrowLeft') {
+      nextIndex = (currentIndex + REQUIREMENT_TABS.length - 1) % REQUIREMENT_TABS.length
+    } else if (event.key === 'Home') {
+      nextIndex = 0
+    } else if (event.key === 'End') {
+      nextIndex = REQUIREMENT_TABS.length - 1
+    } else {
+      return
+    }
+    event.preventDefault()
+    setActiveTab(REQUIREMENT_TABS[nextIndex].id)
+    tabRefs.current[nextIndex]?.focus()
+  }
 
   return (
-    <div className="space-y-7">
-      <div className="flex flex-wrap gap-2 text-xs">
-        <span className="rounded-sm border border-[rgba(31,61,43,0.16)] px-2.5 py-1.5">
-          View: {data.view_mode || 'Not provided'}
-        </span>
-        <span className="rounded-sm border border-[rgba(31,61,43,0.16)] px-2.5 py-1.5">
-          {confirmed.length} confirmed
-        </span>
-        <span className="rounded-sm border border-[rgba(31,61,43,0.16)] px-2.5 py-1.5">
-          {unclear.length} unclear
-        </span>
-        <span className="rounded-sm border border-[rgba(31,61,43,0.16)] px-2.5 py-1.5">
-          {missing.length} missing decisions
-        </span>
+    <div className="min-w-0 space-y-6">
+      <ExtractedStatementSummary
+        confirmed={confirmed}
+        unclear={unclear}
+        missing={missing}
+      />
+
+      <div
+        role="tablist"
+        aria-label="Requirement status"
+        className="flex flex-wrap gap-2"
+      >
+        {REQUIREMENT_TABS.map((tab, index) => (
+          <button
+            key={tab.id}
+            ref={(element) => {
+              tabRefs.current[index] = element
+            }}
+            id={`requirement-tab-${tab.id}`}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            aria-controls={`requirement-panel-${tab.id}`}
+            tabIndex={activeTab === tab.id ? 0 : -1}
+            onClick={() => setActiveTab(tab.id)}
+            onKeyDown={(event) => handleTabKeyDown(event, index)}
+            className={`relative z-10 cursor-pointer rounded-full border px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 ${
+              activeTab === tab.id
+                ? 'border-accent bg-accent text-white'
+                : 'border-[rgba(31,61,43,0.2)] bg-sand text-canvas hover:bg-[#F5EFE2]'
+            }`}
+          >
+            {tab.label} ({counts[tab.id]})
+          </button>
+        ))}
       </div>
 
-      <section aria-labelledby="confirmed-matrix-heading">
-        <h3
-          id="confirmed-matrix-heading"
-          className="mb-3 font-display text-lg font-semibold text-canvas"
+      {REQUIREMENT_TABS.map((tab) => (
+        <section
+          key={tab.id}
+          id={`requirement-panel-${tab.id}`}
+          role="tabpanel"
+          aria-labelledby={`requirement-tab-${tab.id}`}
+          tabIndex={0}
+          hidden={activeTab !== tab.id}
+          className="min-w-0 space-y-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
         >
-          Confirmed requirements
-        </h3>
-        {confirmed.length === 0 ? (
-          <p className="text-sm leading-relaxed text-canvas/75">
-            No confirmed requirements were returned.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-[rgba(31,61,43,0.14)] text-[11px] uppercase tracking-[0.12em] text-canvas/70">
-                  <th scope="col" className="px-3 py-2 font-semibold">Category</th>
-                  <th scope="col" className="px-3 py-2 font-semibold">Exact quote</th>
-                  <th scope="col" className="px-3 py-2 font-semibold">Type</th>
-                  <th scope="col" className="px-3 py-2 font-semibold">View</th>
-                  <th scope="col" className="px-3 py-2 font-semibold">Certainty</th>
-                  <th scope="col" className="px-3 py-2 font-semibold">Triggered rules</th>
-                  <th scope="col" className="px-3 py-2 font-semibold">Reasoning trace</th>
-                </tr>
-              </thead>
-              <tbody>
-                {confirmed.map((item, index) => (
-                  <tr
-                    key={item.id || `confirmed-${index}`}
-                    className="border-b border-[rgba(31,61,43,0.14)] align-top last:border-b-0"
-                  >
-                    <th scope="row" className="px-3 py-3 text-left font-medium">
-                      <span>{item.category}</span>
-                      <span className="mt-1 block font-mono text-[11px] text-canvas/70">
-                        {item.id}
-                      </span>
-                    </th>
-                    <td className="px-3 py-3 leading-relaxed">
-                      <span className="rounded-sm bg-[#C2D3B7] px-1.5 py-1 text-[#1F3D2B]">
-                        {item.source_quote}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3">{item.req_type}</td>
-                    <td className="px-3 py-3">{item.view_mode}</td>
-                    <td className="px-3 py-3 font-mono">
-                      {formatCertainty(item.certainty_factor)}
-                    </td>
-                    <td className="px-3 py-3 leading-relaxed">
-                      <RuleList rules={item.triggered_rules} />
-                    </td>
-                    <td className="max-w-xs px-3 py-3 leading-relaxed">
-                      {item.reasoning_trace || 'Not provided'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section
-        aria-labelledby="unclear-matrix-heading"
-        className="border-t border-[rgba(31,61,43,0.14)] pt-5"
-      >
-        <h3
-          id="unclear-matrix-heading"
-          className="mb-3 font-display text-lg font-semibold text-canvas"
-        >
-          Unclear requirements
-        </h3>
-        {unclear.length === 0 ? (
-          <p className="text-sm leading-relaxed text-canvas/75">
-            No unclear requirements were returned.
-          </p>
-        ) : (
-          <ul className="space-y-3">
-            {unclear.map((item, index) => (
-              <li
-                key={item.id || `unclear-${index}`}
-                className="rounded-sm border border-[#D7BE8F] bg-[#F5EFE2] p-3"
-              >
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-mono text-canvas/70">{item.id}</span>
-                  <span className="rounded-sm bg-[#D7BE8F] px-2 py-1 font-semibold text-[#342914]">
-                    {item.issue_type}
-                  </span>
-                  {item.vague_term && (
-                    <span className="text-canvas/75">Term: {item.vague_term}</span>
-                  )}
-                  <span className="font-mono text-canvas/75">
-                    CF {formatCertainty(item.certainty_factor)}
-                  </span>
-                </div>
-                <p className="mt-2 text-sm leading-relaxed text-canvas">
-                  <span className="font-semibold">Exact quote:</span>{' '}
-                  {item.source_quote || 'Not provided'}
-                </p>
-                <p className="mt-2 text-sm leading-relaxed text-canvas/80">
-                  <span className="font-semibold">Decision to clarify:</span>{' '}
-                  {item.undecided_decision || 'Not provided'}
-                </p>
-                <p className="mt-2 text-xs leading-relaxed text-canvas/75">
-                  <span className="font-semibold">Triggered rules:</span>{' '}
-                  <RuleList rules={item.triggered_rules} />
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-canvas/75">
-                  <span className="font-semibold">Reasoning trace:</span>{' '}
-                  {item.reasoning_trace || 'Not provided'}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section
-        aria-labelledby="missing-matrix-heading"
-        className="border-t border-[rgba(31,61,43,0.14)] pt-5"
-      >
-        <h3
-          id="missing-matrix-heading"
-          className="mb-3 font-display text-lg font-semibold text-canvas"
-        >
-          Missing decisions
-        </h3>
-        {missing.length === 0 ? (
-          <p className="text-sm leading-relaxed text-canvas/75">
-            No missing decisions were returned.
-          </p>
-        ) : (
-          <ul className="divide-y divide-[rgba(31,61,43,0.14)]">
-            {missing.map((item, index) => (
-              <li key={item.id || `missing-${index}`} className="py-3 first:pt-0">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-mono text-canvas/70">{item.id}</span>
-                  <span className="rounded-sm bg-accent px-2 py-1 font-semibold text-white">
-                    {item.priority}
-                  </span>
-                  <span className="rounded-sm border border-[rgba(31,61,43,0.16)] px-2 py-1">
-                    {item.question_group}
-                  </span>
-                  <span className="text-canvas/75">
-                    {item.status || '[To be confirmed]'}
-                  </span>
-                </div>
-                <p className="mt-2 text-sm font-medium text-canvas">
-                  {item.category}
-                </p>
-                <p className="mt-1 text-sm leading-relaxed text-canvas/80">
-                  {item.undecided_decision}
-                </p>
-                <p className="mt-1 text-sm leading-relaxed text-canvas">
-                  {item.client_question}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+          {tabItems[tab.id].length === 0 ? (
+            <p className="rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4 text-base leading-relaxed text-canvas/75">
+              No {tab.id === 'missing' ? 'missing decisions' : tab.id + ' items'} were returned.
+            </p>
+          ) : (
+            <ul className="min-w-0 space-y-4">
+              {tabItems[tab.id].map((item, index) =>
+                tab.id === 'confirmed' ? (
+                  <ConfirmedCard key={item.id || `confirmed-${index}`} item={item} />
+                ) : tab.id === 'unclear' ? (
+                  <UnclearCard key={item.id || `unclear-${index}`} item={item} />
+                ) : (
+                  <MissingCard key={item.id || `missing-${index}`} item={item} />
+                ),
+              )}
+            </ul>
+          )}
+        </section>
+      ))}
     </div>
   )
 }

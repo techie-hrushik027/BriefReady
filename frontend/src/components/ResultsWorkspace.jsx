@@ -1,12 +1,15 @@
 import { useRef, useState } from 'react'
 import ConfirmedMatrixTab from './ConfirmedMatrixTab.jsx'
 import EditableBriefTab from './EditableBriefTab.jsx'
+import HelpersTab from './HelpersTab.jsx'
 import RewritesQuestionsTab from './RewritesQuestionsTab.jsx'
+import TermGuideModal from './TermGuideModal.jsx'
 
 const TABS = [
-  { id: 'confirmed', label: 'Confirmed Matrix' },
+  { id: 'requirements', label: 'Requirements' },
   { id: 'editable', label: 'Editable Brief' },
   { id: 'rewrites', label: 'Rewrites & Questions' },
+  { id: 'helpers', label: 'Helpers' },
 ]
 
 function ResultsSkeleton() {
@@ -38,7 +41,9 @@ function ResultsSkeleton() {
 }
 
 function ResultsWorkspace({ data, isLoading = false, error = '' }) {
-  const [activeTab, setActiveTab] = useState('confirmed')
+  const [activeTab, setActiveTab] = useState('requirements')
+  const [helpersResetKey, setHelpersResetKey] = useState(0)
+  const [isTermGuideOpen, setIsTermGuideOpen] = useState(false)
   const tabRefs = useRef([])
   const hasData =
     data !== null &&
@@ -78,19 +83,31 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
             Results workspace
           </h2>
         </div>
-        <span
-          className={`rounded-sm px-2.5 py-1 text-xs font-semibold ${
-            hasData
-              ? 'bg-accent text-black'
-              : 'border border-[rgba(31,61,43,0.16)] text-canvas/75'
-          }`}
-        >
-          {isLoading
-            ? 'Analyzing'
-            : hasData
-              ? 'Analysis ready'
-              : 'Waiting for input'}
-        </span>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {hasData && (
+            <button
+              type="button"
+              onClick={() => setIsTermGuideOpen(true)}
+              aria-haspopup="dialog"
+              className="relative z-10 cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+            >
+              Term Guide
+            </button>
+          )}
+          <span
+            className={`rounded-sm px-2.5 py-1 text-xs font-semibold ${
+              hasData
+                ? 'bg-accent text-black'
+                : 'border border-[rgba(31,61,43,0.16)] text-canvas/75'
+            }`}
+          >
+            {isLoading
+              ? 'Analyzing'
+              : hasData
+                ? 'Analysis ready'
+                : 'Waiting for input'}
+          </span>
+        </div>
       </div>
 
       {isLoading ? (
@@ -113,8 +130,8 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
         <div className="mt-5">
           <div
             role="tablist"
-            aria-label="Brief result sections"
-            className="flex overflow-x-auto border-b border-[rgba(31,61,43,0.14)]"
+            aria-label="Results sections"
+            className="flex flex-wrap border-b border-[rgba(31,61,43,0.14)]"
           >
             {TABS.map((tab, index) => (
               <button
@@ -130,7 +147,7 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
                 tabIndex={activeTab === tab.id ? 0 : -1}
                 onClick={() => setActiveTab(tab.id)}
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
-                className={`relative shrink-0 border-b-2 px-3 py-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-[-2px] ${
+                className={`relative z-10 cursor-pointer border-b-2 px-4 py-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-[-2px] ${
                   activeTab === tab.id
                     ? 'border-accent text-canvas'
                     : 'border-transparent text-canvas/70 hover:text-canvas'
@@ -142,11 +159,11 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
           </div>
 
           <div
-            id="panel-confirmed"
+            id="panel-requirements"
             role="tabpanel"
-            aria-labelledby="tab-confirmed"
+            aria-labelledby="tab-requirements"
             tabIndex={0}
-            hidden={activeTab !== 'confirmed'}
+            hidden={activeTab !== 'requirements'}
             className="pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
           >
             <ConfirmedMatrixTab data={data} />
@@ -159,7 +176,10 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
             hidden={activeTab !== 'editable'}
             className="pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
           >
-            <EditableBriefTab data={data} />
+            <EditableBriefTab
+              data={data}
+              onResetHelpers={() => setHelpersResetKey((current) => current + 1)}
+            />
           </div>
           <div
             id="panel-rewrites"
@@ -174,6 +194,16 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
               missing={data.missing}
             />
           </div>
+          <div
+            id="panel-helpers"
+            role="tabpanel"
+            aria-labelledby="tab-helpers"
+            tabIndex={0}
+            hidden={activeTab !== 'helpers'}
+            className="pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <HelpersTab data={data} resetKey={helpersResetKey} />
+          </div>
         </div>
       )}
 
@@ -181,6 +211,9 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
         <p className="mt-auto border-t border-[rgba(31,61,43,0.14)] pt-4 text-xs leading-relaxed text-canvas/70">
           Request text is redacted in your browser before analysis.
         </p>
+      )}
+      {isTermGuideOpen && (
+        <TermGuideModal onClose={() => setIsTermGuideOpen(false)} />
       )}
     </section>
   )
