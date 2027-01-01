@@ -136,7 +136,7 @@ def _generate_response(
             with genai_config_lock:
                 genai.configure(api_key=api_key)
                 model = genai.GenerativeModel(
-                    model_name="gemini-2.5-flash",
+                    model_name="gemini-3.5-flash-lite",
                     system_instruction=_system_prompt(retrieved_rules),
                     generation_config={
                         "temperature": 0.0,
