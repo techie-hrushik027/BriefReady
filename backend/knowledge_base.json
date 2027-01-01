@@ -1,0 +1,14 @@
+[
+  {"id":"smart-specific","standard":"SMART-T","title":"Specific","text":"Name the actor, action, and target so the requirement has one clear meaning."},
+  {"id":"smart-measurable-testable","standard":"SMART-T","title":"Measurable and Testable","text":"State observable measures and pass/fail conditions that can be checked."},
+  {"id":"smart-achievable-relevant","standard":"SMART-T","title":"Achievable and Relevant","text":"Keep the requirement feasible and aligned with the stated project outcome."},
+  {"id":"smart-time-bound","standard":"SMART-T","title":"Time-bound","text":"Specify a date, duration, or event that bounds when the result is required."},
+  {"id":"bad-ambiguous","standard":"Bad Requirement","title":"Ambiguous","text":"Replace subjective adjectives and terms with agreed, observable meaning."},
+  {"id":"bad-missing","standard":"Bad Requirement","title":"Missing Acceptance Criteria","text":"Add acceptance conditions when the expected result cannot otherwise be verified."},
+  {"id":"bad-incomplete","standard":"Bad Requirement","title":"Incomplete Entity","text":"Identify the relevant actor, entity, state, or outcome that the requirement omits."},
+  {"id":"bad-conflicting","standard":"Bad Requirement","title":"Conflicting","text":"Resolve incompatible requirements or values before treating either as committed."},
+  {"id":"bad-unverifiable","standard":"Bad Requirement","title":"Unverifiable","text":"Rewrite claims that lack an observable method or evidence for verification."},
+  {"id":"ieee-single-behavior","standard":"IEEE 29148","title":"Single Behavior Per Line","text":"Express one required behavior per statement so it can be reviewed and tested independently."},
+  {"id":"ieee-what-when","standard":"IEEE 29148","title":"What and When, Not How","text":"Describe required outcomes and conditions without prematurely prescribing implementation."},
+  {"id":"ieee-active-testable","standard":"IEEE 29148","title":"Active Voice and Testable Constraint","text":"Use an explicit actor in active voice and state constraints in verifiable terms."}
+]

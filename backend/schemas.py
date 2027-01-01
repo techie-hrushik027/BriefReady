@@ -1,71 +1,95 @@
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
-class AnalyzeRequest(StrictModel):
-    raw_text: str
-    sent_by: str
-    read_by: str
+class HighlightSpan(StrictModel):
+    start: int
+    end: int
 
 
 class ConfirmedItem(StrictModel):
-    req_id: str
-    category: Literal[
-        "Deliverable",
-        "Feature",
-        "Constraint",
-        "Date",
-        "Responsibility",
-    ]
-    exact_quote: str
+    id: str
+    category: Literal["Deliverable", "Feature", "Constraint", "Date", "Responsibility"]
+    source_quote: str
+    highlight_span: Optional[HighlightSpan] = None
     req_type: Literal["FR", "NFR"]
-    nfr_category: Optional[str] = None
-    view_type: Literal["User View", "System View"]
-    statement: str
+    nfr_subtype: Optional[str] = None
+    view_mode: Literal["User View", "System View"]
+    certainty_factor: float
+    triggered_rules: list[str]
+    reasoning_trace: str
+    retrieved_rules: list[str]
 
 
 class UnclearItem(StrictModel):
-    req_id: str
-    exact_quote: str
+    id: str
+    source_quote: str
+    highlight_span: Optional[HighlightSpan] = None
     vague_term: str
-    cannot_decide: str
-    suggested_rewrite: str
-    rewrite_note: str = "Suggested - not fact"
+    issue_type: Literal["Ambiguous", "Missing", "Incomplete", "Conflicting", "Unverifiable"]
+    undecided_decision: str
+    certainty_factor: float
+    triggered_rules: list[str]
+    reasoning_trace: str
+    suggested_rewrite: str = Field(pattern=r"^Suggested - not fact: ")
 
 
 class MissingItem(StrictModel):
-    req_id: str
-    missing_category: str
-    decision_unsettled: str
+    id: str
+    category: str
+    undecided_decision: str
     status: str = "[To be confirmed]"
-    client_question: str
     priority: Literal["P0", "P1", "P2"]
+    question_group: Literal["Budget", "Timeline", "Compliance", "Hosting", "Ownership"]
+    client_question: str
+
+
+class DeliverableCheck(StrictModel):
+    id: str
+    text: str
+    checked: bool = True
+
+
+class DraftBrief(StrictModel):
+    summary: str
+    confirmed_deliverables: list[DeliverableCheck]
+    tbc_fields: list[str]
+
+
+class SDLCSuggestion(StrictModel):
+    model: Literal["Agile", "Incremental", "Prototyping", "Waterfall"]
+    reason: str
 
 
 class MakeVsBuyItem(StrictModel):
-    requirement: str
-    recommendation: Literal["Make", "Buy", "Hybrid"]
-    checklist_question: str
+    req_id: str
+    item: str
+    recommendation: Literal["Make", "Buy"]
+    reason: str
+
+
+class RoughFP(StrictModel):
+    complexity: Literal["Simple", "Medium", "High"]
+    ufp_estimate: int
+    note: str
+    starter_stack: list[str]
 
 
 class ExpertHelpers(StrictModel):
-    sdlc_model: str
-    sdlc_reason: str
+    sdlc_suggestion: SDLCSuggestion
     make_vs_buy: list[MakeVsBuyItem]
-    fp_complexity: Literal["Low", "Medium", "High"]
-    fp_rationale: str
-    starter_tools: list[str]
+    rough_fp: RoughFP
 
 
 class AnalyzeResponse(StrictModel):
-    detected_view: Literal["User View", "System View"]
+    view_mode: Literal["User View", "System View"]
     confirmed: list[ConfirmedItem]
     unclear: list[UnclearItem]
     missing: list[MissingItem]
-    helpers: ExpertHelpers
-    downgraded_count: int = 0
+    draft_brief: DraftBrief
+    expert_helpers: ExpertHelpers
