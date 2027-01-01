@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import OriginalRequestPanel from './components/OriginalRequestPanel.jsx'
 import RequestForm from './components/RequestForm.jsx'
+import ResultsWorkspace from './components/ResultsWorkspace.jsx'
 import { analyzeBrief } from './utils/api.js'
 import { redactSensitiveText } from './utils/redact.js'
 
@@ -56,34 +57,6 @@ function PolicyDialog({ title, children, onClose }) {
         {children}
       </div>
     </dialog>
-  )
-}
-
-function ResultsSkeleton() {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      aria-label="Preparing analysis results"
-      className="my-auto space-y-5"
-    >
-      <p className="text-sm font-medium text-canvas/80">
-        Analyzing the redacted request...
-      </p>
-      <div aria-hidden="true" className="space-y-4">
-        <div className="space-y-2">
-          <div className="h-3 w-28 rounded-sm bg-[#D6C6A8]" />
-          <div className="h-5 w-3/4 rounded-sm bg-[#D6C6A8]" />
-          <div className="h-4 w-full rounded-sm bg-[#D6C6A8]" />
-          <div className="h-4 w-5/6 rounded-sm bg-[#D6C6A8]" />
-        </div>
-        <div className="space-y-2 border-t border-[rgba(31,61,43,0.14)] pt-4">
-          <div className="h-3 w-24 rounded-sm bg-[#D6C6A8]" />
-          <div className="h-4 w-full rounded-sm bg-[#D6C6A8]" />
-          <div className="h-4 w-2/3 rounded-sm bg-[#D6C6A8]" />
-        </div>
-      </div>
-    </div>
   )
 }
 
@@ -241,15 +214,6 @@ function App() {
             isLoading={isLoading}
           />
 
-          {error && (
-            <div
-              className="rounded-sm border border-[#D6C6A8] bg-[#E9D5AB] px-4 py-3 text-sm text-canvas"
-              role="alert"
-            >
-              {error}
-            </div>
-          )}
-
           <OriginalRequestPanel
             redactedText={redaction?.redactedText ?? ''}
             confirmed={analysis?.confirmed}
@@ -259,58 +223,11 @@ function App() {
           />
         </section>
 
-        <section
-          className="flex min-h-[420px] flex-col rounded-lg border border-[rgba(232,220,196,0.45)] bg-sand p-6 text-canvas shadow-[0_18px_40px_-18px_rgba(10,22,15,0.55)] sm:p-7"
-          aria-label="Results workspace"
-        >
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-canvas/75">
-                Brief analysis
-              </p>
-              <h2 className="mt-2 font-display text-xl font-semibold">
-                Results workspace ready
-              </h2>
-            </div>
-            <span
-              className={`rounded-sm px-2.5 py-1 text-xs font-semibold ${
-                analysis
-                  ? 'bg-accent text-black'
-                  : 'border border-[#D6C6A8] text-canvas'
-              }`}
-            >
-              {analysis ? 'Analysis complete' : 'Workspace'}
-            </span>
-          </div>
-
-          {isLoading ? (
-            <ResultsSkeleton />
-          ) : (
-            <div className="my-auto flex flex-col items-center px-4 py-12 text-center">
-              <p className="max-w-sm text-sm leading-6 text-canvas/80">
-                Submit a request to prepare its quote-backed brief. Confirmed,
-                unclear, and missing requirements will appear here.
-              </p>
-              {analysis && (
-                <div className="mt-6 flex flex-wrap justify-center gap-2 text-xs">
-                  <span className="rounded-sm border border-[#D6C6A8] px-2.5 py-1.5">
-                    {analysis.confirmed?.length ?? 0} confirmed
-                  </span>
-                  <span className="rounded-sm border border-[#D6C6A8] px-2.5 py-1.5">
-                    {analysis.unclear?.length ?? 0} unclear
-                  </span>
-                  <span className="rounded-sm border border-[#D6C6A8] px-2.5 py-1.5">
-                    {analysis.missing?.length ?? 0} missing
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
-
-          <p className="border-t border-[rgba(31,61,43,0.14)] pt-4 text-xs text-canvas/75">
-            Structured results and editing tools are coming in the next slice.
-          </p>
-        </section>
+        <ResultsWorkspace
+          data={analysis}
+          isLoading={isLoading}
+          error={error}
+        />
       </main>
 
       <footer className="border-t border-divider bg-canvas">
