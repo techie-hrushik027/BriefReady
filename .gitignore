@@ -7,3 +7,7 @@ frontend/.env.local
 .env
 backend/.env
 .vscode/
+
+# Python cache
+__pycache__/
+*.py[cod]
