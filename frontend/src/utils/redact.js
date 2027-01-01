@@ -5,6 +5,8 @@ const redactionPatterns = [
   },
   { regex: /\bsk[-_][A-Za-z0-9_-]{6,}\b/g },
   { regex: /\bAIza[A-Za-z0-9_-]{8,}\b/g },
+  { regex: /\bghp_[A-Za-z0-9]{20,}\b/g },
+  { regex: /\bBearer\s+[A-Za-z0-9._~+/-]{8,}={0,2}(?![\w])/gi },
   {
     regex:
       /\b((?:api[_ -]?key|key|token|secret)\s*[:=]\s*["']?)([A-Za-z0-9+/_-]{16,}={0,2})/gi,
@@ -62,4 +64,43 @@ export function redactSensitiveText(text) {
     redactionMap,
     count: placeholdersByValue.size,
   }
+}
+
+export function unmaskPayload(data, redactionMap) {
+  const mapping =
+    redactionMap && typeof redactionMap === 'object' ? redactionMap : {}
+  const placeholders = Object.keys(mapping)
+  const matcher =
+    placeholders.length > 0
+      ? new RegExp(
+          placeholders
+            .map((placeholder) =>
+              placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+            )
+            .join('|'),
+          'g',
+        )
+      : null
+
+  function restore(value) {
+    if (typeof value === 'string') {
+      return matcher
+        ? value.replace(matcher, (placeholder) => mapping[placeholder])
+        : value
+    }
+    if (Array.isArray(value)) {
+      return value.map(restore)
+    }
+    if (value !== null && typeof value === 'object') {
+      return Object.fromEntries(
+        Object.entries(value).map(([key, nestedValue]) => [
+          restore(key),
+          restore(nestedValue),
+        ]),
+      )
+    }
+    return value
+  }
+
+  return restore(data)
 }

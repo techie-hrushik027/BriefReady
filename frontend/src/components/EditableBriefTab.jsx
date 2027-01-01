@@ -1,156 +1,88 @@
 import { useState } from 'react'
 
-const FIELD_DEFINITIONS = [
-  { key: 'summary', label: 'Summary', rows: 3 },
-  { key: 'scope', label: 'Scope', rows: 4 },
-  { key: 'deliverables', label: 'Deliverables', rows: 4 },
-  { key: 'timeline', label: 'Timeline', rows: 3 },
-  { key: 'budget', label: 'Budget', input: true },
-  { key: 'out_of_scope', label: 'Out of scope', rows: 3 },
-]
+function createEditorState(data) {
+  const deliverables = Array.isArray(data.draft_brief?.confirmed_deliverables)
+    ? data.draft_brief.confirmed_deliverables
+    : []
+  const makeVsBuy = Array.isArray(data.expert_helpers?.make_vs_buy)
+    ? data.expert_helpers.make_vs_buy
+    : []
 
-const RESERVED_KEYS = new Set([
-  'brief',
-  'editable_brief',
-  'project_brief',
-  'confirmed',
-  'unclear',
-  'missing',
-  'helpers',
-  'detected_view',
-  'downgraded_count',
-])
-
-function isRecord(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
-function formatFieldValue(value) {
-  if (value === null || value === undefined) {
-    return ''
+  return {
+    data,
+    checked: deliverables.map((item) => Boolean(item.checked)),
+    choices: makeVsBuy.map((item) => item.recommendation || 'Buy'),
   }
-  if (typeof value === 'string') {
-    return value
-  }
-  if (Array.isArray(value)) {
-    return value
-      .map((item) =>
-        typeof item === 'string' ? item : JSON.stringify(item, null, 2),
-      )
-      .join('\n')
-  }
-  if (typeof value === 'object') {
-    return JSON.stringify(value, null, 2)
-  }
-  return String(value)
-}
-
-function toFieldLabel(key) {
-  return key
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (letter) => letter.toUpperCase())
-}
-
-function createDraft(data) {
-  const source = isRecord(data.editable_brief)
-    ? data.editable_brief
-    : isRecord(data.brief)
-      ? data.brief
-      : isRecord(data.project_brief)
-        ? data.project_brief
-        : {}
-  const confirmed = Array.isArray(data.confirmed) ? data.confirmed : []
-
-  const initialDraft = {
-    summary: source.summary ?? data.summary ?? '',
-    scope:
-      source.scope ??
-      data.scope ??
-      confirmed
-        .map((item) => item?.statement)
-        .filter(Boolean)
-        .join('\n'),
-    deliverables:
-      source.deliverables ??
-      data.deliverables ??
-      confirmed
-        .filter((item) => item?.category === 'Deliverable')
-        .map((item) => item.statement)
-        .filter(Boolean)
-        .join('\n'),
-    timeline:
-      source.timeline ??
-      data.timeline ??
-      confirmed
-        .filter((item) => item?.category === 'Date')
-        .map((item) => item.statement)
-        .filter(Boolean)
-        .join('\n'),
-    budget: source.budget ?? data.budget ?? '',
-    out_of_scope:
-      source.out_of_scope ?? data.out_of_scope ?? data.outOfScope ?? '',
-  }
-
-  for (const record of [source, data]) {
-    for (const [key, value] of Object.entries(record)) {
-      if (
-        RESERVED_KEYS.has(key) ||
-        Object.hasOwn(initialDraft, key) ||
-        value === null ||
-        value === undefined
-      ) {
-        continue
-      }
-      initialDraft[key] = value
-    }
-  }
-
-  return Object.fromEntries(
-    Object.entries(initialDraft).map(([key, value]) => [
-      key,
-      formatFieldValue(value),
-    ]),
-  )
-}
-
-function toMarkdown(draft) {
-  return Object.entries(draft)
-    .map(
-      ([key, value]) =>
-        `## ${toFieldLabel(key)}\n\n${value.trim() || '_Not provided._'}`,
-    )
-    .join('\n\n')
 }
 
 function EditableBriefTab({ data }) {
-  const [draftState, setDraftState] = useState(() => ({
-    data,
-    values: createDraft(data),
-  }))
+  const [editorState, setEditorState] = useState(() => createEditorState(data))
   const [noticeState, setNoticeState] = useState({ data, message: '' })
-  const draft =
-    draftState.data === data ? draftState.values : createDraft(data)
+  const current =
+    editorState.data === data ? editorState : createEditorState(data)
   const notice = noticeState.data === data ? noticeState.message : ''
-  const fields = Object.keys(draft).map((key) => {
-    const definition = FIELD_DEFINITIONS.find((field) => field.key === key)
-    return (
-      definition || {
-        key,
-        label: toFieldLabel(key),
-        rows: 3,
-      }
-    )
-  })
+  const brief = data.draft_brief || {}
+  const deliverables = Array.isArray(brief.confirmed_deliverables)
+    ? brief.confirmed_deliverables
+    : []
+  const tbcFields = Array.isArray(brief.tbc_fields) ? brief.tbc_fields : []
+  const helpers = data.expert_helpers || {}
+  const makeVsBuy = Array.isArray(helpers.make_vs_buy) ? helpers.make_vs_buy : []
+  const roughFp = helpers.rough_fp || {}
 
-  function updateField(key, value) {
-    setDraftState({
-      data,
-      values: { ...draft, [key]: value },
-    })
+  function updateEditor(nextState) {
+    setEditorState({ ...nextState, data })
+  }
+
+  function updateDeliverable(index, checked) {
+    const values = [...current.checked]
+    values[index] = checked
+    updateEditor({ ...current, checked: values })
+  }
+
+  function updateRecommendation(index, recommendation) {
+    const choices = [...current.choices]
+    choices[index] = recommendation
+    updateEditor({ ...current, choices })
   }
 
   function showNotice(message) {
     setNoticeState({ data, message })
+  }
+
+  function resetToAnalysis() {
+    setEditorState(createEditorState(data))
+    showNotice('Editable selections reset to the analysis output.')
+  }
+
+  function createMarkdown() {
+    return [
+      '# Project brief',
+      '',
+      '## Summary',
+      '',
+      brief.summary || 'Not provided.',
+      '',
+      '## Confirmed deliverables',
+      ...deliverables.map(
+        (item, index) =>
+          `- [${current.checked[index] ? 'x' : ' '}] ${item.text}`,
+      ),
+      '',
+      '## To be confirmed',
+      ...tbcFields.map((field) => `- ${field}`),
+      '',
+      '## Make or buy',
+      ...makeVsBuy.map(
+        (item, index) =>
+          `- ${item.item}: ${current.choices[index] || item.recommendation}`,
+      ),
+      '',
+      '## Function point estimate',
+      `Complexity: ${roughFp.complexity || 'Not provided'}`,
+      `Unadjusted function points: ${roughFp.ufp_estimate ?? 'Not provided'}`,
+      roughFp.note || '',
+    ].join('\n')
   }
 
   async function copyMarkdown() {
@@ -159,7 +91,7 @@ function EditableBriefTab({ data }) {
       return
     }
     try {
-      await navigator.clipboard.writeText(toMarkdown(draft))
+      await navigator.clipboard.writeText(createMarkdown())
       showNotice('Markdown copied.')
     } catch {
       showNotice('Could not access the clipboard. Select and copy the brief.')
@@ -169,7 +101,7 @@ function EditableBriefTab({ data }) {
   function downloadMarkdown() {
     let objectUrl
     try {
-      const file = new Blob([toMarkdown(draft)], {
+      const file = new Blob([createMarkdown()], {
         type: 'text/markdown;charset=utf-8',
       })
       objectUrl = URL.createObjectURL(file)
@@ -189,90 +121,212 @@ function EditableBriefTab({ data }) {
     }
   }
 
-  function resetDraft() {
-    setDraftState({ data, values: createDraft(data) })
-    showNotice('Draft reset to the analysis output.')
-  }
-
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="font-display text-lg font-semibold text-canvas">
-            Editable project brief
-          </h3>
-          <p className="mt-1 text-sm text-canvas/75">
-            Changes stay in this browser session.
+    <div className="space-y-6">
+      <section aria-labelledby="editable-brief-heading">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3
+              id="editable-brief-heading"
+              className="font-display text-lg font-semibold text-canvas"
+            >
+              Editable project brief
+            </h3>
+            <p className="mt-1 text-sm leading-relaxed text-canvas/75">
+              Selections and edits remain in React state in this tab.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={copyMarkdown}
+              className="rounded-sm border border-[rgba(31,61,43,0.2)] px-3 py-2 text-xs font-semibold text-canvas hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+            >
+              Copy as Markdown
+            </button>
+            <button
+              type="button"
+              onClick={downloadMarkdown}
+              className="rounded-sm border border-[rgba(31,61,43,0.2)] px-3 py-2 text-xs font-semibold text-canvas hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+            >
+              Download .md brief
+            </button>
+            <button
+              type="button"
+              onClick={resetToAnalysis}
+              className="rounded-sm border border-[rgba(31,61,43,0.2)] px-3 py-2 text-xs font-semibold text-canvas hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+            >
+              Reset selections
+            </button>
+          </div>
+        </div>
+        <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-canvas">
+          {brief.summary || 'No summary was provided.'}
+        </p>
+      </section>
+
+      <section
+        aria-labelledby="deliverables-heading"
+        className="border-t border-[rgba(31,61,43,0.14)] pt-5"
+      >
+        <h3
+          id="deliverables-heading"
+          className="font-display text-base font-semibold text-canvas"
+        >
+          Confirmed deliverables
+        </h3>
+        {deliverables.length === 0 ? (
+          <p className="mt-2 text-sm text-canvas/75">
+            No confirmed deliverables were returned.
+          </p>
+        ) : (
+          <ul className="mt-3 space-y-2">
+            {deliverables.map((item, index) => (
+              <li key={item.id || `deliverable-${index}`}>
+                <label className="flex items-start gap-2 text-sm leading-relaxed text-canvas">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(current.checked[index])}
+                    onChange={(event) =>
+                      updateDeliverable(index, event.target.checked)
+                    }
+                    className="mt-1 size-4 accent-[#8B5CF6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+                  />
+                  <span>{item.text}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section
+        aria-labelledby="tbc-fields-heading"
+        className="border-t border-[rgba(31,61,43,0.14)] pt-5"
+      >
+        <h3
+          id="tbc-fields-heading"
+          className="font-display text-base font-semibold text-canvas"
+        >
+          To be confirmed
+        </h3>
+        {tbcFields.length === 0 ? (
+          <p className="mt-2 text-sm text-canvas/75">
+            No additional fields were marked for confirmation.
+          </p>
+        ) : (
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-canvas">
+            {tbcFields.map((field, index) => (
+              <li key={`${field}-${index}`}>{field}</li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section
+        aria-labelledby="expert-helpers-heading"
+        className="space-y-5 border-t border-[rgba(31,61,43,0.14)] pt-5"
+      >
+        <h3
+          id="expert-helpers-heading"
+          className="font-display text-lg font-semibold text-canvas"
+        >
+          Expert helpers
+        </h3>
+        <div className="rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-3">
+          <p className="text-sm font-semibold text-canvas">
+            Suggested SDLC model: {helpers.sdlc_suggestion?.model || 'Not provided'}
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-canvas/80">
+            {helpers.sdlc_suggestion?.reason || 'No rationale provided.'}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={copyMarkdown}
-            className="rounded-sm border border-[rgba(31,61,43,0.2)] px-3 py-2 text-xs font-semibold text-canvas transition-colors hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
-          >
-            Copy as Markdown
-          </button>
-          <button
-            type="button"
-            onClick={downloadMarkdown}
-            className="rounded-sm border border-[rgba(31,61,43,0.2)] px-3 py-2 text-xs font-semibold text-canvas transition-colors hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
-          >
-            Download .md brief
-          </button>
-          <button
-            type="button"
-            onClick={resetDraft}
-            className="rounded-sm border border-[rgba(31,61,43,0.2)] px-3 py-2 text-xs font-semibold text-canvas transition-colors hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
-          >
-            Reset to AI draft
-          </button>
+
+        <div>
+          <h4 className="text-sm font-semibold text-canvas">
+            Make or buy decisions
+          </h4>
+          {makeVsBuy.length === 0 ? (
+            <p className="mt-2 text-sm text-canvas/75">
+              No make or buy suggestions were returned.
+            </p>
+          ) : (
+            <ul className="mt-2 divide-y divide-[rgba(31,61,43,0.14)]">
+              {makeVsBuy.map((item, index) => {
+                const choice = current.choices[index] || item.recommendation
+                const id = item.req_id || `make-buy-${index}`
+                return (
+                  <li key={id} className="py-3 first:pt-0">
+                    <p className="text-sm font-medium text-canvas">
+                      {item.item}
+                    </p>
+                    <p className="mt-1 text-sm leading-relaxed text-canvas/80">
+                      {item.reason}
+                    </p>
+                    <fieldset className="mt-2">
+                      <legend className="text-xs font-medium text-canvas/75">
+                        Build in-house?
+                      </legend>
+                      <div className="mt-1 flex gap-2">
+                        {[
+                          { label: 'Yes', value: 'Make' },
+                          { label: 'No', value: 'Buy' },
+                        ].map((option) => (
+                          <button
+                            key={option.value}
+                            type="button"
+                            aria-pressed={choice === option.value}
+                            onClick={() =>
+                              updateRecommendation(index, option.value)
+                            }
+                            className={`rounded-sm border px-3 py-1.5 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 ${
+                              choice === option.value
+                                ? 'border-accent bg-accent text-white'
+                                : 'border-[rgba(31,61,43,0.2)] text-canvas hover:bg-[#F5EFE2]'
+                            }`}
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                    </fieldset>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </div>
-      </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {fields.map((field) => (
-          <label
-            key={field.key}
-            htmlFor={`brief-${field.key}`}
-            className="block space-y-1.5"
-          >
-            <span className="text-sm font-semibold text-canvas">
-              {field.label}
-            </span>
-            {field.input ? (
-              <input
-                id={`brief-${field.key}`}
-                type="text"
-                value={draft[field.key]}
-                onChange={(event) =>
-                  updateField(field.key, event.target.value)
-                }
-                placeholder="No value provided"
-                className="w-full rounded-sm border border-[#D6C6A8] bg-[#F5EFE2] px-3 py-2.5 text-sm text-canvas placeholder:text-canvas/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
-              />
-            ) : (
-              <textarea
-                id={`brief-${field.key}`}
-                rows={field.rows}
-                value={draft[field.key]}
-                onChange={(event) =>
-                  updateField(field.key, event.target.value)
-                }
-                placeholder="No value provided"
-                className="w-full resize-y rounded-sm border border-[#D6C6A8] bg-[#F5EFE2] px-3 py-2.5 text-sm leading-relaxed text-canvas placeholder:text-canvas/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
-              />
-            )}
-          </label>
-        ))}
-      </div>
+        <div className="rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-3">
+          <p className="text-sm font-semibold text-canvas">
+            Rough function point estimate: {roughFp.complexity || 'Not provided'}
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-canvas/80">
+            {roughFp.ufp_estimate ?? 'Not provided'} unadjusted function points.
+            {' '}{roughFp.note || 'No estimate note provided.'}
+          </p>
+          <p className="mt-2 text-xs font-semibold uppercase tracking-[0.12em] text-canvas/70">
+            Starter stack
+          </p>
+          {Array.isArray(roughFp.starter_stack) &&
+          roughFp.starter_stack.length > 0 ? (
+            <ul className="mt-1 list-disc pl-5 text-sm leading-relaxed text-canvas">
+              {roughFp.starter_stack.map((tool, index) => (
+                <li key={`${tool}-${index}`}>{tool}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-1 text-sm text-canvas/75">Not provided.</p>
+          )}
+        </div>
+      </section>
 
-      <div
+      <p
         role="note"
         className="border-t border-[rgba(31,61,43,0.14)] pt-4 text-sm leading-relaxed text-canvas/80"
       >
-        Human review is required before using this brief for scoping or billing.
-      </div>
+        Human review is required before using this draft for scoping or billing.
+      </p>
       {notice && (
         <p role="status" aria-live="polite" className="text-sm text-canvas/80">
           {notice}

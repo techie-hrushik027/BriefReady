@@ -1,27 +1,40 @@
 import { useState } from 'react'
 
-const PRIORITIES = [
-  { value: 'P0', label: 'Blocker' },
-  { value: 'P1', label: 'Important' },
-  { value: 'P2', label: 'Nice to clarify' },
+const QUESTION_GROUPS = [
+  'Budget',
+  'Timeline',
+  'Compliance',
+  'Hosting',
+  'Ownership',
 ]
+const PRIORITY_ORDER = { P0: 0, P1: 1, P2: 2 }
+const PRIORITY_LABELS = {
+  P0: 'Blocker',
+  P1: 'Important',
+  P2: 'Nice to clarify',
+}
 
 function RewritesQuestionsTab({ unclear, missing }) {
   const [copyMessage, setCopyMessage] = useState('')
   const rewriteItems = Array.isArray(unclear) ? unclear : []
   const questionItems = Array.isArray(missing) ? missing : []
-  const groupedQuestions = PRIORITIES.map((priority) => ({
-    ...priority,
-    items: questionItems.filter(
-      (item) => String(item?.priority || '').toUpperCase() === priority.value,
-    ),
+  const groupedQuestions = QUESTION_GROUPS.map((group) => ({
+    group,
+    items: questionItems
+      .filter((item) => item?.question_group === group)
+      .sort(
+        (left, right) =>
+          (PRIORITY_ORDER[left.priority] ?? 3) -
+          (PRIORITY_ORDER[right.priority] ?? 3),
+      ),
   }))
 
   async function copyAllQuestions() {
-    const lines = groupedQuestions.flatMap(({ value, label, items }) => [
-      `${value} (${label})`,
+    const lines = groupedQuestions.flatMap(({ group, items }) => [
+      group,
       ...items.map(
-        (item) => `- ${item.client_question || 'Question not provided.'}`,
+        (item) =>
+          `- [${item.priority}] ${item.client_question || 'Question not provided.'}`,
       ),
       '',
     ])
@@ -61,34 +74,37 @@ function RewritesQuestionsTab({ unclear, missing }) {
           </p>
         ) : (
           <ul className="divide-y divide-[rgba(31,61,43,0.14)]">
-            {rewriteItems.map((item, index) => (
-              <li
-                key={item.req_id || `rewrite-${index}`}
-                className="grid gap-3 py-4 first:pt-0 md:grid-cols-2"
-              >
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-canvas/70">
-                    Before
-                  </p>
-                  <p className="mt-1.5 text-sm leading-relaxed text-canvas">
-                    {item.exact_quote || 'No source quote supplied.'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-canvas/70">
-                    Suggested rewrite
-                  </p>
-                  <p className="mt-1.5 text-sm leading-relaxed text-canvas">
-                    {item.suggested_rewrite || 'No rewrite supplied.'}
-                  </p>
-                  {item.rewrite_note && (
-                    <p className="mt-1 text-xs text-canvas/70">
-                      {item.rewrite_note}
+            {rewriteItems.map((item, index) => {
+              const rewrite = String(item.suggested_rewrite || '').replace(
+                /^Suggested - not fact:\s*/i,
+                '',
+              )
+              return (
+                <li
+                  key={item.id || `rewrite-${index}`}
+                  className="grid gap-3 py-4 first:pt-0 md:grid-cols-2"
+                >
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-canvas/70">
+                      Original wording
                     </p>
-                  )}
-                </div>
-              </li>
-            ))}
+                    <p className="mt-1.5 text-sm leading-relaxed text-canvas">
+                      {item.source_quote || 'No source quote supplied.'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-canvas/70">
+                      <span className="font-mono normal-case tracking-normal">
+                        Suggested - not fact:
+                      </span>
+                    </p>
+                    <p className="mt-1.5 text-sm leading-relaxed text-canvas">
+                      {rewrite || 'No suggested wording supplied.'}
+                    </p>
+                  </div>
+                </li>
+              )
+            })}
           </ul>
         )}
       </section>
@@ -106,7 +122,7 @@ function RewritesQuestionsTab({ unclear, missing }) {
               Client questions
             </h3>
             <p className="mt-1 text-sm text-canvas/75">
-              Grouped by the decision priority.
+              Grouped by topic and ordered by priority.
             </p>
           </div>
           <button
@@ -120,34 +136,47 @@ function RewritesQuestionsTab({ unclear, missing }) {
         </div>
 
         <div className="mt-4 space-y-4">
-          {groupedQuestions.map(({ value, label, items }) => (
-            <section key={value} aria-labelledby={`priority-${value}`}>
+          {groupedQuestions.map(({ group, items }) => (
+            <section key={group} aria-labelledby={`group-${group}`}>
               <div className="mb-2 flex items-center gap-2">
-                <h4 id={`priority-${value}`} className="text-sm font-semibold text-canvas">
-                  {label}
-                </h4>
-                <span
-                  className={`rounded-sm px-2 py-1 text-[11px] font-bold ${
-                    value === 'P0'
-                      ? 'bg-accent text-black'
-                      : 'border border-[rgba(31,61,43,0.16)] text-canvas'
-                  }`}
+                <h4
+                  id={`group-${group}`}
+                  className="text-sm font-semibold text-canvas"
                 >
-                  {value}
+                  {group}
+                </h4>
+                <span className="font-mono text-xs text-canvas/70">
+                  {items.length}
                 </span>
               </div>
               {items.length === 0 ? (
                 <p className="text-sm leading-relaxed text-canvas/70">
-                  No questions at this priority.
+                  No questions in this group.
                 </p>
               ) : (
                 <ul className="space-y-2">
                   {items.map((item, index) => (
                     <li
-                      key={item.req_id || `${value}-question-${index}`}
-                      className="border-b border-[rgba(31,61,43,0.14)] pb-2 text-sm leading-relaxed text-canvas last:border-b-0"
+                      key={item.id || `${group}-question-${index}`}
+                      className="border-b border-[rgba(31,61,43,0.14)] pb-2 last:border-b-0"
                     >
-                      {item.client_question || 'Question not provided.'}
+                      <div className="mb-1 flex items-center gap-2">
+                        <span
+                          className={`rounded-sm px-2 py-1 text-[11px] font-bold ${
+                            item.priority === 'P0'
+                              ? 'bg-accent text-white'
+                              : 'border border-[rgba(31,61,43,0.16)] text-canvas'
+                          }`}
+                        >
+                          {item.priority}
+                        </span>
+                        <span className="text-xs text-canvas/70">
+                          {PRIORITY_LABELS[item.priority] || 'Priority'}
+                        </span>
+                      </div>
+                      <p className="text-sm leading-relaxed text-canvas">
+                        {item.client_question || 'Question not provided.'}
+                      </p>
                     </li>
                   ))}
                 </ul>

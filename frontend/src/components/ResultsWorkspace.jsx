@@ -149,11 +149,7 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
             hidden={activeTab !== 'confirmed'}
             className="pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
           >
-            <ConfirmedMatrixTab
-              confirmed={data.confirmed}
-              unclear={data.unclear}
-              downgradedCount={data.downgraded_count}
-            />
+            <ConfirmedMatrixTab data={data} />
           </div>
           <div
             id="panel-editable"

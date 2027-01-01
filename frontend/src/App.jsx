@@ -3,7 +3,7 @@ import OriginalRequestPanel from './components/OriginalRequestPanel.jsx'
 import RequestForm from './components/RequestForm.jsx'
 import ResultsWorkspace from './components/ResultsWorkspace.jsx'
 import { analyzeBrief } from './utils/api.js'
-import { redactSensitiveText } from './utils/redact.js'
+import { redactSensitiveText, unmaskPayload } from './utils/redact.js'
 
 function PolicyDialog({ title, children, onClose }) {
   const dialogRef = useRef(null)
@@ -86,7 +86,7 @@ function App() {
         sentBy,
         readBy,
       })
-      setAnalysis(response)
+      setAnalysis(unmaskPayload(response, result.redactionMap))
     } catch (requestError) {
       setError(
         requestError instanceof Error
@@ -215,11 +215,17 @@ function App() {
           />
 
           <OriginalRequestPanel
+            originalText={rawText}
             redactedText={redaction?.redactedText ?? ''}
+            redactionMap={redaction?.redactionMap}
             confirmed={analysis?.confirmed}
             unclear={analysis?.unclear}
             redactionCount={redaction?.count ?? 0}
-            downgradedCount={analysis?.downgraded_count ?? 0}
+            downgradedCount={
+              analysis?.unclear?.filter((item) =>
+                item.triggered_rules?.includes('QUOTE_LOCK_GATE'),
+              ).length ?? 0
+            }
           />
         </section>
 

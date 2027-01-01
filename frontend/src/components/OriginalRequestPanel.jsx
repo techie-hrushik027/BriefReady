@@ -1,123 +1,148 @@
-function findQuoteRanges(text, confirmed, unclear) {
-  if (typeof text !== 'string') {
-    return null
-  }
-
-  const quotes = [
-    ...(Array.isArray(confirmed)
-      ? confirmed.map((item) => ({ quote: item?.exact_quote, tone: 'confirmed' }))
-      : []),
-    ...(Array.isArray(unclear)
-      ? unclear.map((item) => ({ quote: item?.exact_quote, tone: 'unclear' }))
-      : []),
-  ]
-  const ranges = new Map()
-
-  for (const { quote, tone } of quotes) {
-    if (typeof quote !== 'string' || !quote.trim()) {
-      return null
-    }
-
-    let found = false
-    let fromIndex = 0
-    while (fromIndex < text.length) {
-      const start = text.indexOf(quote, fromIndex)
-      if (start === -1) {
-        break
-      }
-
-      found = true
-      const end = start + quote.length
-      ranges.set(`${start}:${end}:${tone}`, { start, end, tone })
-      fromIndex = end
-    }
-
-    if (!found) {
-      return null
+function getRedactionRanges(redactedText, redactionMap) {
+  const ranges = []
+  for (const match of redactedText.matchAll(/\[REDACTED_\d+\]/g)) {
+    const original = redactionMap?.[match[0]]
+    if (typeof original === 'string') {
+      ranges.push({
+        start: match.index,
+        end: match.index + match[0].length,
+        originalLength: original.length,
+      })
     }
   }
-
-  const orderedRanges = [...ranges.values()].sort(
-    (left, right) => left.start - right.start || right.end - left.end,
-  )
-  let endOfPrevious = 0
-  for (const range of orderedRanges) {
-    if (range.start < endOfPrevious) {
-      return null
-    }
-    endOfPrevious = range.end
-  }
-
-  return orderedRanges
+  return ranges
 }
 
-function renderTextWithRedactionTags(text, keyPrefix) {
-  return text.split(/(\[REDACTED_\d+\])/g).map((part, index) => {
-    if (/^\[REDACTED_\d+\]$/.test(part)) {
-      return (
-        <code key={`${keyPrefix}-${index}`} className="redaction-tag">
-          {part}
-        </code>
-      )
+function pythonOffsetToJsOffset(text, offset) {
+  let codePoints = 0
+  let utf16Offset = 0
+  for (const character of text) {
+    if (codePoints >= offset) {
+      break
+    }
+    codePoints += 1
+    utf16Offset += character.length
+  }
+  return utf16Offset
+}
+
+function mapRedactedOffset(offset, bias, redactionRanges) {
+  let delta = 0
+  for (const range of redactionRanges) {
+    if (offset < range.start) {
+      break
+    }
+    const redactedLength = range.end - range.start
+    if (offset === range.start) {
+      return range.start + delta
+    }
+    if (offset < range.end) {
+      return range.start + delta + (bias === 'end' ? range.originalLength : 0)
+    }
+    delta += range.originalLength - redactedLength
+  }
+  return offset + delta
+}
+
+function collectHighlightRanges(
+  redactedText,
+  originalText,
+  redactionMap,
+  confirmed,
+  unclear,
+) {
+  const replacements = getRedactionRanges(redactedText, redactionMap)
+  const items = [
+    ...(Array.isArray(confirmed)
+      ? confirmed.map((item) => ({ item, tone: 'confirmed' }))
+      : []),
+    ...(Array.isArray(unclear)
+      ? unclear.map((item) => ({ item, tone: 'unclear' }))
+      : []),
+  ]
+  const ranges = []
+
+  for (const { item, tone } of items) {
+    const span = item?.highlight_span
+    if (
+      !Number.isInteger(span?.start) ||
+      !Number.isInteger(span?.end) ||
+      span.start < 0 ||
+      span.end <= span.start
+    ) {
+      continue
     }
 
-    return part
-  })
+    const redactedStart = pythonOffsetToJsOffset(redactedText, span.start)
+    const redactedEnd = pythonOffsetToJsOffset(redactedText, span.end)
+    const start = mapRedactedOffset(redactedStart, 'start', replacements)
+    const end = mapRedactedOffset(redactedEnd, 'end', replacements)
+    if (start >= 0 && end > start && start < originalText.length) {
+      ranges.push({
+        start,
+        end: Math.min(end, originalText.length),
+        tones: new Set([tone]),
+      })
+    }
+  }
+
+  ranges.sort((left, right) => left.start - right.start || right.end - left.end)
+  const merged = []
+  for (const range of ranges) {
+    const previous = merged.at(-1)
+    if (previous && range.start < previous.end) {
+      previous.end = Math.max(previous.end, range.end)
+      for (const tone of range.tones) {
+        previous.tones.add(tone)
+      }
+    } else {
+      merged.push(range)
+    }
+  }
+  return merged
 }
 
 function OriginalRequestPanel({
+  originalText,
   redactedText,
-  confirmed,
-  unclear,
+  redactionMap,
   redactionCount = 0,
   downgradedCount = 0,
+  confirmed,
+  unclear,
 }) {
-  const safeText = typeof redactedText === 'string' ? redactedText : ''
-  const ranges = findQuoteRanges(safeText, confirmed, unclear)
-  let content
+  const safeOriginalText = typeof originalText === 'string' ? originalText : ''
+  const safeRedactedText = typeof redactedText === 'string' ? redactedText : ''
+  const ranges = collectHighlightRanges(
+    safeRedactedText,
+    safeOriginalText,
+    redactionMap,
+    confirmed,
+    unclear,
+  )
+  const content = []
+  let cursor = 0
 
-  if (!safeText) {
-    content = 'Submit a request to preview the redacted text sent for analysis.'
-  } else if (!ranges || ranges.length === 0) {
-    content = renderTextWithRedactionTags(safeText, 'plain')
-  } else {
-    const parts = []
-    let cursor = 0
-    for (const range of ranges) {
-      if (range.start > cursor) {
-        parts.push(
-          ...renderTextWithRedactionTags(
-            safeText.slice(cursor, range.start),
-            `before-${range.start}`,
-          ),
-        )
-      }
-      parts.push(
-        <mark
-          key={`${range.start}:${range.end}:${range.tone}`}
-          className={`rounded-sm ${
-            range.tone === 'confirmed'
-            ? 'bg-[#C2D3B7] text-[#1F3D2B]'
-            : 'bg-[#D7BE8F] text-[#342914]'
-          }`}
-        >
-          {renderTextWithRedactionTags(
-            safeText.slice(range.start, range.end),
-            `quote-${range.start}`,
-          )}
-        </mark>,
-      )
-      cursor = range.end
+  for (const range of ranges) {
+    if (range.start > cursor) {
+      content.push(safeOriginalText.slice(cursor, range.start))
     }
-    if (cursor < safeText.length) {
-      parts.push(
-        ...renderTextWithRedactionTags(
-          safeText.slice(cursor),
-          `after-${cursor}`,
-        ),
-      )
-    }
-    content = parts
+    const toneClass =
+      range.tones.has('unclear')
+        ? 'bg-[#D7BE8F] text-[#342914]'
+        : 'bg-[#C2D3B7] text-[#1F3D2B]'
+    content.push(
+      <mark
+        key={`${range.start}:${range.end}`}
+        className={`rounded-sm ${toneClass}`}
+      >
+        {safeOriginalText.slice(range.start, range.end)}
+      </mark>,
+    )
+    cursor = range.end
+  }
+  if (cursor < safeOriginalText.length) {
+    content.push(safeOriginalText.slice(cursor))
   }
 
   return (
@@ -128,41 +153,41 @@ function OriginalRequestPanel({
             Original request
           </h2>
           <p className="mt-1 text-xs text-canvas/75">
-            Redacted text submitted for analysis
+            Displayed locally. Only the redacted version was sent for analysis.
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          <span className="rounded-sm bg-accent px-2 py-1 text-xs font-semibold text-black">
-            {redactionCount} {redactionCount === 1 ? 'item' : 'items'} redacted
-            locally
-          </span>
+          {redactionCount > 0 && (
+            <span className="rounded-sm bg-accent px-2 py-1 text-xs font-semibold text-white">
+              {redactionCount} {redactionCount === 1 ? 'item' : 'items'} redacted
+              locally
+            </span>
+          )}
           {downgradedCount > 0 && (
             <span className="rounded-sm border border-[#D6C6A8] bg-[#E9D5AB] px-2 py-1 text-xs font-semibold text-[#342914]">
               {downgradedCount}{' '}
-              {downgradedCount === 1 ? 'quote' : 'quotes'} downgraded
+              {downgradedCount === 1 ? 'quote' : 'quotes'} failed quote lock
             </span>
           )}
         </div>
       </div>
 
-      <div className="mt-4 min-h-36 whitespace-pre-wrap break-words rounded-sm border border-[rgba(31,61,43,0.14)] bg-sand p-4 text-sm leading-relaxed text-canvas">
-        {content}
+      <div className="mt-4 min-h-36 whitespace-pre-wrap break-words rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4 text-sm leading-relaxed text-canvas">
+        {safeOriginalText
+          ? content.length > 0
+            ? content
+            : safeOriginalText
+          : 'Submit a request to preview the original message.'}
       </div>
 
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-canvas/75">
         <span className="inline-flex items-center gap-1.5">
-          <span
-            className="size-2 rounded-sm bg-[#C2D3B7]"
-            aria-hidden="true"
-          />
-          Confirmed Quote
+          <span className="size-2 rounded-sm bg-[#C2D3B7]" aria-hidden="true" />
+          Confirmed quote
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span
-            className="size-2 rounded-sm bg-[#D7BE8F]"
-            aria-hidden="true"
-          />
-          Unclear / Unverified
+          <span className="size-2 rounded-sm bg-[#D7BE8F]" aria-hidden="true" />
+          Unclear or unverified quote
         </span>
       </div>
     </section>
