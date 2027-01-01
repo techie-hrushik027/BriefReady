@@ -1,70 +1,76 @@
 @import "tailwindcss";
+@import "./App.css";
 
 @theme {
   --color-canvas: #1F3D2B;
-  --color-surface-recessed: #173021;
-  --color-divider: #264934;
-  --color-sand: #E8DCC4;
-  --color-sand-muted: rgba(232, 220, 196, 0.72);
-  --color-sand-border: rgba(232, 220, 196, 0.22);
+  --color-surface: #E8DCC4;
   --color-accent: #8B5CF6;
-  --color-accent-hover: #7C3AED;
+  --color-ink: var(--color-canvas);
+  --color-muted: color-mix(in srgb, var(--color-ink) 68%, var(--color-surface));
 
   --font-display: Georgia, Cambria, "Times New Roman", serif;
   --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@utility bg-sand {
+  background-color: var(--color-surface);
+}
+
+@utility text-sand {
+  color: var(--color-surface);
+}
+
+@utility text-sand-muted {
+  color: color-mix(in srgb, var(--color-surface) 72%, var(--color-canvas));
+}
+
+@utility border-divider {
+  border-color: color-mix(in srgb, var(--color-surface) 20%, transparent);
+}
+
+@utility border-sand-border {
+  border-color: color-mix(in srgb, var(--color-surface) 26%, transparent);
+}
+
+@utility bg-accent-hover {
+  background-color: color-mix(in srgb, var(--color-accent) 86%, var(--color-canvas));
 }
 
 @utility quote-confirmed {
-  background-color: #315a3f;
-  color: var(--color-sand);
+  background-color: color-mix(in srgb, var(--color-canvas) 78%, var(--color-surface));
+  color: var(--color-surface);
 }
 
 @utility quote-unclear {
-  background-color: #5b4a2f;
-  color: var(--color-sand);
+  background-color: color-mix(in srgb, var(--color-accent) 28%, var(--color-surface));
+  color: var(--color-ink);
 }
 
 @utility redaction-tag {
-  font-family: var(--font-mono);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 @utility requirement-id {
-  font-family: var(--font-mono);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 @layer base {
   html,
   body {
     min-height: 100%;
-    background-color: #1F3D2B;
-    color: #E8DCC4;
+    background-color: var(--color-canvas);
+    color: var(--color-surface);
   }
 
   body {
     margin: 0;
     font-family: var(--font-sans);
-    background-color: #1F3D2B;
-    background-image:
-      radial-gradient(
-        ellipse 78% 72% at 50% 28%,
-        rgba(139, 92, 246, 0.18) 0%,
-        rgba(31, 61, 43, 0) 100%
-      ),
-      radial-gradient(
-        circle,
-        rgba(232, 220, 196, 0.16) 0.55px,
-        transparent 0.9px
-      ),
-      radial-gradient(
-        circle,
-        rgba(232, 220, 196, 0.1) 0.45px,
-        transparent 0.8px
-      ),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 220'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.84' numOctaves='3' stitchTiles='stitch' result='noise'/%3E%3CfeColorMatrix in='noise' type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)' opacity='.16'/%3E%3C/svg%3E");
-    background-position: top center, 0 0, 7px 11px, top left;
-    background-repeat: no-repeat, repeat, repeat, repeat;
-    background-size: 100% 980px, 13px 17px, 19px 23px, 220px 220px;
+    font-size: 16px;
+    line-height: 1.6;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 220'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.84' numOctaves='3' stitchTiles='stitch' result='noise'/%3E%3CfeColorMatrix in='noise' type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)' opacity='.16'/%3E%3C/svg%3E");
+    background-position: top left;
+    background-repeat: repeat;
+    background-size: 220px 220px;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -77,8 +83,13 @@
     font-family: var(--font-display);
   }
 
+  h1 {
+    font-size: clamp(36px, 5vw, 56px);
+    line-height: 1.1;
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+    outline-offset: 4px;
   }
 }
