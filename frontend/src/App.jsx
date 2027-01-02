@@ -76,10 +76,44 @@ function App() {
   const [error, setError] = useState('')
   const [currentView, setCurrentView] = useState('brief')
   const [activePolicy, setActivePolicy] = useState(null)
+  const [isHowItWorksOpen, setIsHowItWorksOpen] = useState(false)
+  const howItWorksRef = useRef(null)
+  const lastScrollYRef = useRef(0)
   const closePolicy = useCallback(() => setActivePolicy(null), [])
+
+  useEffect(() => {
+    if (!isHowItWorksOpen) {
+      lastScrollYRef.current = window.scrollY
+      return undefined
+    }
+
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY
+      const isScrollingDown = currentScrollY > lastScrollYRef.current
+      lastScrollYRef.current = currentScrollY
+
+      if (
+        isScrollingDown &&
+        howItWorksRef.current?.getBoundingClientRect().bottom <= 0
+      ) {
+        setIsHowItWorksOpen(false)
+      }
+    }
+
+    lastScrollYRef.current = window.scrollY
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [isHowItWorksOpen])
+
+  useEffect(() => {
+    if (isHowItWorksOpen) {
+      howItWorksRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [isHowItWorksOpen])
 
   async function handleAnalyze(event) {
     event.preventDefault()
+    setIsHowItWorksOpen(false)
     setError('')
     setAnalysis(null)
 
@@ -146,6 +180,12 @@ function App() {
             </a>
             <a
               href="#how-it-works"
+              aria-expanded={isHowItWorksOpen}
+              aria-controls="how-it-works"
+              onClick={(event) => {
+                event.preventDefault()
+                setIsHowItWorksOpen((isOpen) => !isOpen)
+              }}
               className="rounded-full border border-divider px-3 py-1.5 text-sand-muted transition-colors hover:border-sand-border hover:text-sand focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
             >
               How it works
@@ -184,12 +224,19 @@ function App() {
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <a
             href="#workspace"
+            onClick={() => setIsHowItWorksOpen(false)}
             className="rounded-sm bg-accent px-4 py-2.5 text-sm font-bold text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 hover:bg-accent-hover hover:text-white"
           >
             Start analyzing
           </a>
           <a
             href="#how-it-works"
+            aria-expanded={isHowItWorksOpen}
+            aria-controls="how-it-works"
+            onClick={(event) => {
+              event.preventDefault()
+              setIsHowItWorksOpen((isOpen) => !isOpen)
+            }}
             className="rounded-sm border border-sand-border px-4 py-2.5 text-sm font-medium text-sand transition-colors hover:border-sand hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
           >
             How it works
@@ -205,7 +252,11 @@ function App() {
         </ul>
       </section>
 
-      <HowItWorksSection />
+      <HowItWorksSection
+        isOpen={isHowItWorksOpen}
+        sectionRef={howItWorksRef}
+        onClose={() => setIsHowItWorksOpen(false)}
+      />
 
       <main
         id="workspace"
@@ -307,6 +358,9 @@ function App() {
           >
             Contact
           </button>
+          <p className="basis-full pt-2 text-xs text-sand-muted/80 sm:ml-auto sm:basis-auto sm:pt-0">
+            © 2027 Hrushikesh Kapre | BriefReady by Novice Crew. All rights reserved.
+          </p>
         </nav>
       </footer>
 

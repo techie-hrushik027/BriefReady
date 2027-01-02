@@ -382,29 +382,58 @@ function getRequirementComponentNames(text, index) {
   )
 }
 
+const MAKE_BUY_NOISE_MARKER = /(?:\b(?:staging|test\s+key|api\s+key|redacted|whatsapp|ping\s+me)\b|sk-)/i
+const MAKE_BUY_CONTACT_MARKER = /\b(?:email|phone)\b|@|\+\d[\d\s().-]{6,}/i
+const MAKE_BUY_FEATURE_CONTEXT = /\b(?:must|should|shall|need(?:s)? to|allow|enable|support|send|sent|deliver|notification|notify|confirm(?:ation)?|login|log in|sign in|auth\w*|verify|store|storing|save|collect|capture|submit|field|number|address|booking|appointment|patient|customer|integration|provider|service|resend|smtp|reset|upload|export)\b/i
+
+function filterMakeBuyNoiseLines(value) {
+  return String(value || '')
+    .split(/\r?\n/)
+    .filter((line) => {
+      if (MAKE_BUY_NOISE_MARKER.test(line)) {
+        return false
+      }
+      if (
+        MAKE_BUY_CONTACT_MARKER.test(line) &&
+        !MAKE_BUY_FEATURE_CONTEXT.test(line)
+      ) {
+        return false
+      }
+      return true
+    })
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 function getAutomaticMakeBuyItems(data) {
   const confirmed = Array.isArray(data.confirmed) ? data.confirmed : []
   const helperItems = Array.isArray(data.expert_helpers?.make_vs_buy)
     ? data.expert_helpers.make_vs_buy
     : []
-  const requirements = confirmed.map((item, index) => ({
-    id: item.id || `confirmed-${index + 1}`,
-    component: item.component,
-    text: item.statement || item.source_quote || '',
-  }))
+  const requirements = confirmed
+    .map((item, index) => ({
+      id: item.id || `confirmed-${index + 1}`,
+      component: filterMakeBuyNoiseLines(item.component || ''),
+      text: filterMakeBuyNoiseLines(item.statement || item.source_quote || ''),
+    }))
+    .filter((item) => item.text || item.component)
   const confirmedText = new Set(
     requirements.map(({ text }) => text.trim().toLowerCase()).filter(Boolean),
   )
   helperItems.forEach((item, index) => {
-    const text = item.requirement || item.item || ''
+    const text = filterMakeBuyNoiseLines(item.requirement || item.item || '')
+    const component = filterMakeBuyNoiseLines(item.item || '')
     if (!text || !confirmedText.has(text.trim().toLowerCase())) {
-      requirements.push({
-        id: item.req_id || `helper-${index + 1}`,
-        component: item.item,
-        text,
-        fallbackRecommendation: item.recommendation,
-        fallbackReason: item.reason,
-      })
+      if (text || component) {
+        requirements.push({
+          id: item.req_id || `helper-${index + 1}`,
+          component,
+          text,
+          fallbackRecommendation: item.recommendation,
+          fallbackReason: item.reason,
+        })
+      }
     }
   })
 
