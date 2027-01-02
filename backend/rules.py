@@ -137,6 +137,7 @@ def apply_expert_rules(response: AnalyzeResponse) -> AnalyzeResponse:
                 UnclearItem(
                     id=item.id,
                     source_quote=item.source_quote,
+                    normalized_requirement=item.normalized_requirement,
                     highlight_span=item.highlight_span,
                     vague_term=term,
                     flagged_terms=list(dict.fromkeys(match for _, match in matches)),
@@ -177,6 +178,7 @@ def apply_expert_rules(response: AnalyzeResponse) -> AnalyzeResponse:
                     category="Feature",
                     source_quote=item.source_quote,
                     statement=item.source_quote,
+                    normalized_requirement=item.normalized_requirement,
                     highlight_span=item.highlight_span,
                     req_type="FR",
                     nfr_subtype=None,

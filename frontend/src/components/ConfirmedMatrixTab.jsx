@@ -90,10 +90,20 @@ function getWhyUnclear(item) {
 
 function getStatement(item, status) {
   if (status === 'Confirmed') {
-    return item.statement || item.source_quote || 'Statement not provided.'
+    return (
+      item.normalized_requirement ||
+      item.statement ||
+      item.source_quote ||
+      'Statement not provided.'
+    )
   }
   if (status === 'Unclear') {
-    return item.source_quote || item.statement || 'Statement not provided.'
+    return (
+      item.normalized_requirement ||
+      item.source_quote ||
+      item.statement ||
+      'Statement not provided.'
+    )
   }
   return (
     item.client_question ||
@@ -182,9 +192,18 @@ function ExtractedStatementSummary({ confirmed, unclear, missing }) {
                 key={`${status}-${key}`}
                 className="flex flex-wrap items-start justify-between gap-4 rounded-sm border border-[rgba(31,61,43,0.14)] bg-sand p-4"
               >
-                <span className="min-w-0 flex-1 break-words text-base leading-relaxed text-canvas">
-                  {getStatement(item, status)}
-                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="break-words text-base font-semibold leading-relaxed text-canvas">
+                    {getStatement(item, status)}
+                  </p>
+                  {(status === 'Confirmed' || status === 'Unclear') &&
+                    item.source_quote && (
+                      <p className="mt-2 break-words text-sm leading-relaxed text-canvas/70">
+                        <span className="font-semibold">Source quote:</span>{' '}
+                        {item.source_quote}
+                      </p>
+                    )}
+                </div>
                 <span
                   className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${
                     status === 'Confirmed'
@@ -221,10 +240,12 @@ function ConfirmedCard({ item }) {
         </div>
         <CertaintyBadge value={item.certainty_factor} />
       </div>
-      <p className="micro-label mt-4 text-canvas/70">
-        REQUIREMENT / EXACT SOURCE WORDING
+      <p className="micro-label mt-4 text-canvas/70">NORMALIZED REQUIREMENT</p>
+      <p className="mt-2 break-words text-base font-semibold leading-relaxed text-canvas">
+        {item.normalized_requirement || item.statement || 'Requirement not provided.'}
       </p>
-      <p className="mt-2 break-words text-base leading-relaxed text-canvas">
+      <p className="mt-2 break-words text-sm leading-relaxed text-canvas/70">
+        <span className="font-semibold">Source quote:</span>{' '}
         <span className="rounded-sm bg-[#C2D3B7] px-2 py-2 text-[#1F3D2B]">
           {item.source_quote || item.statement || 'Quote not provided.'}
         </span>
@@ -283,8 +304,11 @@ function UnclearCard({ item }) {
         </div>
         <CertaintyBadge value={item.certainty_factor} />
       </div>
+      <p className="mt-4 break-words text-base font-semibold leading-relaxed text-canvas">
+        {item.normalized_requirement || 'Requirement not provided.'}
+      </p>
       <p className="mt-4 break-words text-base leading-relaxed text-canvas">
-        <span className="font-semibold">Exact quote:</span>{' '}
+        <span className="text-sm font-semibold text-canvas/70">Source quote:</span>{' '}
         {item.source_quote || 'Quote not provided.'}
       </p>
       <p className="mt-4 text-base leading-relaxed text-canvas">

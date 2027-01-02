@@ -129,72 +129,120 @@ const INTEGRATION_TERMS = [
   'crm',
 ]
 
-const MAKE_BUY_HEURISTICS = [
+const MAKE_BUY_COMPONENT_CATALOG = [
   {
     id: 'authentication',
-    name: 'Authentication / identity',
-    pattern: /\b(?:auth(?:entication|orization)?|login|log\s+in|sign[\s-]?in|oauth|sso|password)\b/i,
+    name: 'Authentication & Identity',
+    pattern: /\b(?:auth(?:entication|orization)?|login|log\s+in|sign[\s-]?in|oauth|sso|password|two[- ]factor|2fa)\b/i,
     recommendation: 'Buy',
     reason: 'Established identity providers reduce security and account-maintenance work.',
   },
   {
-    id: 'payments',
-    name: 'Payment processing',
-    pattern: /\b(?:payments?|checkout|billing|transactions?)\b/i,
-    recommendation: 'Buy',
-    reason: 'A payment provider handles sensitive transaction and compliance workflows.',
-  },
-  {
-    id: 'email',
-    name: 'Email delivery',
-    pattern: /\b(?:e-?mail|smtp|mail delivery)\b/i,
-    recommendation: 'Buy',
-    reason: 'A delivery service provides managed sending, retries, and deliverability.',
-  },
-  {
-    id: 'hosting',
-    name: 'Hosting / cloud infrastructure',
-    pattern: /\b(?:hosting|hosted|cloud server|deployment|infrastructure)\b/i,
-    recommendation: 'Buy',
-    reason: 'Managed hosting avoids building and maintaining commodity infrastructure.',
-  },
-  {
-    id: 'sms',
-    name: 'SMS delivery',
-    pattern: /\b(?:sms|text messages?|one[- ]time passwords?|otp)\b/i,
-    recommendation: 'Buy',
-    reason: 'An SMS provider manages carrier connections and message delivery.',
-  },
-  {
-    id: 'analytics',
-    name: 'Analytics service',
-    pattern: /\b(?:analytics|event tracking|usage metrics|product metrics)\b/i,
-    recommendation: 'Buy',
-    reason: 'An analytics service provides standard collection and reporting tools.',
-  },
-  {
     id: 'database',
-    name: 'Database service',
-    pattern: /\b(?:database|databases|data storage|sql|postgres(?:ql)?|mysql|mongodb)\b/i,
+    name: 'Database Service',
+    pattern: /\b(?:databases?|postgres(?:ql)?|mysql|mongodb|sqlite|sql database|data storage|records? table)\b/i,
     recommendation: 'Buy',
     reason: 'A managed database provides reliable storage, backups, and operational support.',
   },
   {
-    id: 'business-workflow',
-    name: 'Business logic / domain workflow',
-    pattern: /\b(?:business logic|business rules|domain[- ]specific|workflow|approvals?|pricing rules?|eligibility rules?|core competency)\b/i,
+    id: 'hosting',
+    name: 'Hosting & Cloud Infrastructure',
+    pattern: /\b(?:hosting|hosted|cloud|server|deployment|deploy|infrastructure|vercel|railway|aws|azure|netlify)\b/i,
+    recommendation: 'Buy',
+    reason: 'Managed hosting avoids building and maintaining commodity infrastructure.',
+  },
+  {
+    id: 'email',
+    name: 'Email Delivery',
+    pattern: /\b(?:e-?mail\s+(?:delivery|notifications?|service|provider)|confirmation e-?mails?|sending e-?mails?|smtp|resend|sendgrid|postmark)\b/i,
+    recommendation: 'Buy',
+    reason: 'A delivery service provides managed sending, retries, and deliverability.',
+  },
+  {
+    id: 'payments',
+    name: 'Payments & Billing',
+    pattern: /\b(?:payments?|checkout|billing|transactions?|stripe|razorpay|paypal)\b/i,
+    recommendation: 'Buy',
+    reason: 'A payment provider handles sensitive transaction and compliance workflows.',
+  },
+  {
+    id: 'appointment-booking',
+    name: 'Appointment Booking',
+    pattern: /\b(?:appointments?|booking|reservations?|time slots?|scheduling|calendar booking)\b/i,
+    recommendation: 'Make',
+    reason: 'Keep the product-specific booking flow in-house so it fits the team workflow.',
+  },
+  {
+    id: 'file-storage',
+    name: 'File Upload & Storage',
+    pattern: /\b(?:file upload|upload files?|document upload|file storage|store files?|object storage|cloud storage)\b/i,
+    recommendation: 'Buy',
+    reason: 'Managed storage handles file durability, access control, and delivery.',
+  },
+  {
+    id: 'analytics',
+    name: 'Analytics & Charts',
+    pattern: /\b(?:analytics|pie charts?|charts?|graphs?|event tracking|usage metrics|product metrics)\b/i,
+    recommendation: 'Buy',
+    reason: 'An analytics service provides standard collection and reporting tools.',
+  },
+  {
+    id: 'report-export',
+    name: 'PDF / Report Export',
+    pattern: /\b(?:pdf|reports?|reporting|export reports?|download reports?)\b/i,
+    recommendation: 'Buy',
+    reason: 'A proven export library or service handles common document formats.',
+  },
+  {
+    id: 'notifications',
+    name: 'Notifications & SMS',
+    pattern: /\b(?:notifications?|notify|sms|text messages?|one[- ]time passwords?|otp|alerts?)\b/i,
+    recommendation: 'Buy',
+    reason: 'A delivery provider manages channels, retries, and message status.',
+  },
+  {
+    id: 'admin-dashboard',
+    name: 'Admin Dashboard',
+    pattern: /\b(?:admin dashboard|staff dashboard|admin panel|admin portal|staff portal|back office|(?:staff|administrators?)\s+(?:can\s+|must\s+be\s+able\s+to\s+)?(?:view|manage)\b.{0,48}\b(?:table|requests?|users?|appointments?|orders?)\b)/i,
+    recommendation: 'Make',
+    reason: 'A focused operations interface should match the project-specific staff workflow.',
+  },
+  {
+    id: 'search-filtering',
+    name: 'Search & Filtering',
+    pattern: /\b(?:search|filter(?:ing)?|query|sort(?:ing)?|find records?)\b/i,
+    recommendation: 'Make',
+    reason: 'Search and filtering behavior should fit the product data and user workflow.',
+  },
+  {
+    id: 'third-party-api',
+    name: 'Third-Party API Integration',
+    pattern: /\b(?:third[- ]party api|external api|api integration|integrat\w+ with (?:an? )?api|vendor integration)\b/i,
+    recommendation: 'Buy',
+    reason: 'Use the provider interface and tools for external service integration.',
+  },
+  {
+    id: 'responsive-frontend',
+    name: 'Responsive Web Frontend',
+    pattern: /\b(?:responsive web|web application|web app|frontend|front end|website|web pages?)\b/i,
+    recommendation: 'Make',
+    reason: 'The frontend is product-specific and should express the required user experience.',
+  },
+  {
+    id: 'cms',
+    name: 'CMS / Content Management',
+    pattern: /\b(?:cms|content management|content editor|publish content|manage content)\b/i,
+    recommendation: 'Buy',
+    reason: 'Use a content workflow that fits the people who maintain the project content.',
+  },
+  {
+    id: 'custom-workflow',
+    name: 'Custom Product Workflow',
+    pattern: /\b(?:business logic|business rules|domain[- ]specific workflow|core competency)\b/i,
     recommendation: 'Make',
     reason: 'Keep differentiating business rules in-house so the team controls changes.',
   },
-  {
-    id: 'custom-ui',
-    name: 'Custom UI / user experience',
-    pattern: /\b(?:(?:custom|unique)\s+(?:ui|interface|user interface)|user interface|interface design)\b/i,
-    recommendation: 'Make',
-    reason: 'A tailored interface should reflect the product’s specific users and workflow.',
-  },
 ]
-
 function createAnswers() {
   return Object.fromEntries(MAKE_BUY_FACTORS.map(({ id }) => [id, null]))
 }
@@ -329,79 +377,67 @@ function formatDecision(decision) {
   return decision === 'Make' ? 'MAKE (In-House)' : 'BUY (Third-Party)'
 }
 
-function getComponentName(item, index) {
-  return getConciseComponentName(
-    item?.item || item?.component || item?.requirement || item?.statement || item?.source_quote,
-    index,
-  )
+function getComponentName(item) {
+  return String(item?.item || '')
 }
 
-function getConciseComponentName(text, index) {
-  const cleaned = String(text || '')
-    .replace(/\s+/g, ' ')
-    .replace(/^[\s:;,.-]+|[\s:;,.-]+$/g, '')
-    .replace(/^(?:people|users?|customers?|clients?)\s+(?:should|must|can|need to|are able to)\s+(?:be able to\s+)?/i, '')
-    .replace(/^(?:the\s+)?system\s+(?:should|must|can|shall|will)\s+/i, '')
-    .replace(/^(?:the\s+)?(?:application|platform)\s+(?:should|must|can|shall|will)\s+/i, '')
-    .replace(/^(?:should|must|can|shall|will|need to|be able to)\s+/i, '')
-    .replace(/^(?:create|build|develop|provide|support|enable|allow|manage|submit|track|view|send|process|record|maintain|use|integrate)\s+/i, '')
-    .replace(/^(?:a|an|the)\s+/i, '')
-    .replace(/[.!?].*$/, '')
-    .trim()
-  if (!cleaned) {
-    return `Component ${index + 1}`
-  }
+const MAKE_BUY_NOISE_LINE_PATTERN = /(?:[$₹]|\b(?:budgets?|costs?|pricing|prices?|approv(?:ed|al)|finalized|invoices?|usd|inr|launch|deadline|timeline|schedule|date|january|february|march|april|june|july|august|september|october|november|december|staging|test\s+key|api\s+key|redacted|whatsapp|ping\s+me|target\s+launch)\b|may\s+\d{1,2}\b|sk-)/i
+const MAKE_BUY_META_ONLY_PATTERN = /\b(?:we\s+are\s+ready|scope|assets|and\s+contact|must\s+be|page\s+load\s+time|target\s+launch|for\s+staging)\b/i
+const MAKE_BUY_CONTACT_PATTERN = /\b(?:email|phone)\b|@|\+\d[\d\s().-]{6,}/i
+const MAKE_BUY_EXPLICIT_NAME_BLOCKER = /(?:\d|[$₹]|\b(?:budgets?|costs?|pricing|prices?|approv(?:ed|al)|finalized|invoices?|usd|inr|launch|deadline|timeline|schedule|date|january|february|march|april|may|june|july|august|september|october|november|december|staging|test\s+key|api\s+key|redacted|whatsapp|ping\s+me|target\s+launch|we\s+are\s+ready|scope|assets|and\s+contact|must\s+be|page\s+load\s+time|component)\b|sk-)/i
+const MAKE_BUY_COMPONENT_NOUN_PATTERN = /\b(?:form|portal|dashboard|service|provider|integration|module|system|frontend|backend|booking|workflow|management|export|delivery|identity|storage|search|analytics|billing|report|notification|filtering|upload|content|account|profile|catalog|calendar|scheduling|payment|checkout|authentication|app|application|editor|verification|messaging|email|database|hosting|cloud|api|chart|file|user|role|access|monitoring|audit|queue|inventory|order|ticket|support)\b/i
+const MAKE_BUY_SENTENCE_START_PATTERN = /^(?:we|are|ready|to|and|or|but|the|a|an|this|that|these|those|for|with|from|in|on|by|should|must|can|will|users?|people|patients?|staff|build|create|provide|support|allow|enable|system)\b/i
 
-  const words = cleaned.match(/[A-Za-z0-9]+(?:['’][A-Za-z]+)?/g) || []
-  const titleWords = words.slice(0, 4)
-  if (titleWords.length === 1) {
-    titleWords.push('Component')
-  }
-  return titleWords
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ')
-}
-
-function getRequirementComponentNames(text, index) {
-  const normalized = String(text || '')
-    .replace(/^(?:people|users?|customers?|clients?)\s+(?:should|must|can|need to|are able to)\s+(?:be able to\s+)?/i, '')
-    .replace(/^(?:the\s+)?system\s+(?:should|must|can|shall|will)\s+/i, '')
-    .replace(/^(?:the\s+)?(?:application|platform)\s+(?:should|must|can|shall|will)\s+/i, '')
-    .replace(/[.!?].*$/, '')
-  const parts = normalized.split(/\s*,\s*|\s+and\s+/i).filter(Boolean)
-  const names = parts
-    .map((part) =>
-      getConciseComponentName(
-        part.replace(/^(?:create|build|develop|provide|support|enable|allow|manage|submit|track|view|send|process|record|maintain|use|integrate)\s+/i, ''),
-        index,
-      ),
-    )
-    .filter((name) => name.split(' ').length >= 2)
-  return [...new Set(names.map((name) => name.toLowerCase()))].map((key) =>
-    names.find((name) => name.toLowerCase() === key),
-  )
-}
-
-const MAKE_BUY_NOISE_MARKER = /(?:\b(?:staging|test\s+key|api\s+key|redacted|whatsapp|ping\s+me)\b|sk-)/i
-const MAKE_BUY_CONTACT_MARKER = /\b(?:email|phone)\b|@|\+\d[\d\s().-]{6,}/i
-const MAKE_BUY_FEATURE_CONTEXT = /\b(?:must|should|shall|need(?:s)? to|allow|enable|support|send|sent|deliver|notification|notify|confirm(?:ation)?|login|log in|sign in|auth\w*|verify|store|storing|save|collect|capture|submit|field|number|address|booking|appointment|patient|customer|integration|provider|service|resend|smtp|reset|upload|export)\b/i
-
-function filterMakeBuyNoiseLines(value) {
+function getMakeBuySearchText(value) {
   return String(value || '')
     .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim())
     .filter((line) => {
-      if (MAKE_BUY_NOISE_MARKER.test(line)) {
+      if (!line || MAKE_BUY_NOISE_LINE_PATTERN.test(line)) {
         return false
       }
-      if (
-        MAKE_BUY_CONTACT_MARKER.test(line) &&
-        !MAKE_BUY_FEATURE_CONTEXT.test(line)
-      ) {
+      const hasCatalogComponent = MAKE_BUY_COMPONENT_CATALOG.some(({ pattern }) =>
+        pattern.test(line),
+      )
+      if (MAKE_BUY_META_ONLY_PATTERN.test(line) && !hasCatalogComponent) {
         return false
       }
-      return true
+      return !MAKE_BUY_CONTACT_PATTERN.test(line) || hasCatalogComponent
     })
     .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function getCleanExplicitComponentName(value) {
+  const candidate = String(value || '').replace(/\s+/g, ' ').trim()
+  if (
+    candidate.length < 4 ||
+    candidate.length > 64 ||
+    /[.!?:;]/.test(candidate) ||
+    !/^[A-Za-z][A-Za-z&/() -]*$/.test(candidate) ||
+    MAKE_BUY_EXPLICIT_NAME_BLOCKER.test(candidate) ||
+    !MAKE_BUY_COMPONENT_NOUN_PATTERN.test(candidate) ||
+    MAKE_BUY_SENTENCE_START_PATTERN.test(candidate)
+  ) {
+    return ''
+  }
+
+  const words = candidate.match(/[A-Za-z]+/g) || []
+  if (words.length < 2 || words.length > 6) {
+    return ''
+  }
+
+  const acronyms = new Set(['api', 'cms', 'pdf', 'sms', 'ui', 'sso', 'oauth', 'sql'])
+  return candidate
+    .split(' ')
+    .map((word) =>
+      acronyms.has(word.toLowerCase())
+        ? word.toUpperCase()
+        : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
+    )
+    .join(' ')
+    .replace(/\s*([&/])\s*/g, ' $1 ')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -411,64 +447,65 @@ function getAutomaticMakeBuyItems(data) {
   const helperItems = Array.isArray(data.expert_helpers?.make_vs_buy)
     ? data.expert_helpers.make_vs_buy
     : []
-  const requirements = confirmed
-    .map((item, index) => ({
+  const sources = [
+    ...confirmed.map((item, index) => ({
       id: item.id || `confirmed-${index + 1}`,
-      component: filterMakeBuyNoiseLines(item.component || ''),
-      text: filterMakeBuyNoiseLines(item.statement || item.source_quote || ''),
-    }))
-    .filter((item) => item.text || item.component)
-  const confirmedText = new Set(
-    requirements.map(({ text }) => text.trim().toLowerCase()).filter(Boolean),
-  )
-  helperItems.forEach((item, index) => {
-    const text = filterMakeBuyNoiseLines(item.requirement || item.item || '')
-    const component = filterMakeBuyNoiseLines(item.item || '')
-    if (!text || !confirmedText.has(text.trim().toLowerCase())) {
-      if (text || component) {
-        requirements.push({
-          id: item.req_id || `helper-${index + 1}`,
-          component,
-          text,
-          fallbackRecommendation: item.recommendation,
-          fallbackReason: item.reason,
-        })
-      }
+      text: getMakeBuySearchText(item.statement || item.source_quote || ''),
+    })),
+    ...helperItems.map((item, index) => ({
+      id: item.req_id || `helper-${index + 1}`,
+      text: getMakeBuySearchText(`${item.item || ''} ${item.requirement || ''}`),
+      helperItem: item,
+    })),
+  ].filter((source) => source.text)
+
+  const catalogItems = MAKE_BUY_COMPONENT_CATALOG.flatMap((component, index) => {
+    const matches = sources.filter(({ text }) => component.pattern.test(text))
+    if (matches.length === 0) {
+      return []
     }
+
+    const matchingHelper = matches.find((source) => source.helperItem)?.helperItem
+    const requirementText = [...new Set(matches.map(({ text }) => text))].join('; ')
+    return [{
+      req_id: matches[0].id,
+      item: component.name,
+      requirement: requirementText,
+      recommendation:
+        matchingHelper?.recommendation || component.recommendation,
+      reason: matchingHelper?.reason || component.reason,
+      sourceIndex: index,
+      key: `catalog-${component.id}`,
+    }]
   })
 
-  return requirements.flatMap((requirement, index) => {
-    const matches = MAKE_BUY_HEURISTICS.filter(({ pattern }) =>
-      pattern.test(requirement.text),
-    )
-    const inferred =
-      matches.length > 0
-        ? matches
-        : getRequirementComponentNames(
-            requirement.component || requirement.text,
-            index,
-          ).map((name, nameIndex) => ({
-              id: `project-specific-${nameIndex + 1}`,
-              name,
-              recommendation: 'Make',
-              reason:
-                'Keep project-specific behavior in-house so it can be tailored to the confirmed requirement.',
-            }))
+  const catalogPatterns = MAKE_BUY_COMPONENT_CATALOG.map(({ pattern }) => pattern)
+  const explicitItems = helperItems.flatMap((helperItem, index) => {
+    const name = getCleanExplicitComponentName(helperItem.item)
+    if (
+      !name ||
+      catalogPatterns.some((pattern) => pattern.test(helperItem.item || ''))
+    ) {
+      return []
+    }
 
-    return inferred.map((item, itemIndex) => ({
-      req_id: `${requirement.id}-${item.id}`,
-      item: item.name,
-      requirement: requirement.text,
+    return [{
+      req_id: helperItem.req_id || `helper-${index + 1}`,
+      item: name,
+      requirement: getMakeBuySearchText(
+        helperItem.requirement || helperItem.item || '',
+      ),
       recommendation:
-        item.recommendation || requirement.fallbackRecommendation || 'Make',
+        helperItem.recommendation === 'Buy' ? 'Buy' : 'Make',
       reason:
-        item.reason ||
-        requirement.fallbackReason ||
-        'Use the existing provider recommendation for this component.',
-      sourceIndex: index,
-      key: `${requirement.id}-${item.id}-${itemIndex}`,
-    }))
-  }).reduce((unique, item) => {
+        helperItem.reason ||
+        'Review the project-specific feature against the seven Make-or-Buy factors.',
+      sourceIndex: MAKE_BUY_COMPONENT_CATALOG.length + index,
+      key: `explicit-${name.toLowerCase()}`,
+    }]
+  })
+
+  return [...catalogItems, ...explicitItems].reduce((unique, item) => {
     const existing = unique.find(
       (entry) => entry.item.toLowerCase() === item.item.toLowerCase(),
     )
@@ -483,7 +520,6 @@ function getAutomaticMakeBuyItems(data) {
     return unique
   }, [])
 }
-
 function HelpersTab({ data, resetKey }) {
   const [helperState, setHelperState] = useState(() =>
     createHelperState(data, resetKey),

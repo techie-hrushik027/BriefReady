@@ -22,8 +22,21 @@ function EditableBriefTab({ data, onResetHelpers = () => {} }) {
   const deliverables = Array.isArray(brief.confirmed_deliverables)
     ? brief.confirmed_deliverables
     : []
+  const confirmedItems = Array.isArray(data.confirmed) ? data.confirmed : []
   const tbcFields = Array.isArray(brief.tbc_fields) ? brief.tbc_fields : []
   const selectedCount = current.checked.filter(Boolean).length
+
+  function getDeliverableText(item) {
+    const confirmedItem = confirmedItems.find(
+      (candidate) => candidate.id === item.id,
+    )
+    return (
+      confirmedItem?.normalized_requirement ||
+      item.normalized_requirement ||
+      item.text ||
+      ''
+    )
+  }
 
   useEffect(
     () => () => {
@@ -69,7 +82,7 @@ function EditableBriefTab({ data, onResetHelpers = () => {} }) {
       '## Confirmed deliverables',
       ...deliverables
         .filter((_, index) => current.checked[index])
-        .map((item) => `- ${item.text}`),
+        .map((item) => `- ${getDeliverableText(item)}`),
       '',
       '## To be confirmed',
       ...tbcFields.map((field) => `- ${field}`),
@@ -88,7 +101,7 @@ function EditableBriefTab({ data, onResetHelpers = () => {} }) {
         .trim()
     const selectedDeliverables = deliverables
       .filter((_, index) => current.checked[index])
-      .map((item) => removeMarkdownFormatting(item.text))
+      .map((item) => removeMarkdownFormatting(getDeliverableText(item)))
     const openDecisions = tbcFields.map(removeMarkdownFormatting)
 
     return [
@@ -249,7 +262,7 @@ function EditableBriefTab({ data, onResetHelpers = () => {} }) {
                           : 'break-words text-canvas/55 line-through'
                       }
                     >
-                      {item.text}
+                      {getDeliverableText(item)}
                     </span>
                     {!current.checked[index] && (
                       <span className="mt-2 block text-sm text-canvas/65">

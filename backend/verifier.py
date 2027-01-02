@@ -86,6 +86,7 @@ def verify_quotes(
             UnclearItem(
                 id=item.id,
                 source_quote=item.source_quote,
+                normalized_requirement=item.normalized_requirement,
                 highlight_span=None,
                 vague_term="Unverified quote",
                 flagged_terms=[],

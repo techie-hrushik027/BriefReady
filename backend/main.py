@@ -91,6 +91,8 @@ Apply one consistent extraction policy:
 - Classify each extracted item as Deliverable, Feature, Constraint, Date, or Responsibility.
 - Create one item per independently testable behavior or decision. Keep clauses together when they describe one behavior. Do not split one behavior into paraphrased fragments or duplicate it across lists.
 - Copy source_quote exactly from raw_text. Set a confirmed item's statement to exactly the same text as source_quote. Do not rewrite or summarize it.
+- Give every confirmed and unclear item a concise, professional English normalized_requirement. Translate Hinglish into clear English, remove leading conjunctions and conversational filler, and state the requested behavior without inventing facts. Keep normalized_requirement separate from source_quote and statement.
+- Format date, budget, hosting, and other constraints as a clear category and value, such as "Budget: ₹1,50,000 for MVP", "Target launch date: Feb 15, 2027", or "Hosting: PostgreSQL on AWS". Do not turn conversational filler such as "Kya possible hai?" or "Let me know fast" into standalone requirements.
 - Automatically correct spelling, typos, and grammar in all system-generated text fields, including summary, why_unclear, clarification_needed, suggested_rewrite, client_question, and reason. Never correct, rewrite, normalize, or otherwise alter raw_text or source_quote. A confirmed item's statement must remain an exact copy of its source_quote.
 - A source quote phrased as a question is not a confirmed requirement. Put it in unclear and explain that the requested behavior is not confirmed. Do not convert a question into an asserted commitment.
 - Mark an item unclear only when its wording contains a genuinely vague or unverifiable term, an open question, explicit uncertainty, or a real conflict. Do not call a concrete feature "Incomplete" merely because the client has not supplied extra acceptance criteria.
@@ -318,6 +320,12 @@ def _is_actionable_sentence(text: str) -> bool:
     segment = _clean_sentence_segment(text).strip("\"'“”‘’")
     if not segment or _PURE_GREETING.fullmatch(segment):
         return False
+    if re.fullmatch(
+        r"(?:kya\s+possible\s+hai|let\s+me\s+know(?:\s+(?:asap|fast))?)[.!?]*",
+        segment,
+        re.IGNORECASE,
+    ):
+        return False
     if _PURE_PHONE.fullmatch(segment):
         return False
     if _PURE_SIGNOFF.fullmatch(segment):
@@ -422,6 +430,9 @@ def _ensure_actionable_coverage(
                     category=category,
                     source_quote=quote,
                     statement=quote,
+                    normalized_requirement=_fallback_normalized_requirement(
+                        quote, category
+                    ),
                     highlight_span=find_span(raw_text, quote),
                     req_type=req_type,
                     nfr_subtype=None,
@@ -459,6 +470,9 @@ def _ensure_actionable_coverage(
             UnclearItem(
                 id=f"COVERAGE-{segment_index:03d}",
                 source_quote=quote,
+                normalized_requirement=_fallback_normalized_requirement(
+                    quote, "Requirement"
+                ),
                 highlight_span=find_span(raw_text, quote),
                 vague_term=vague_term,
                 flagged_terms=flagged_terms,
@@ -505,6 +519,52 @@ def _coverage_classification(text: str) -> tuple[str, str]:
     ):
         return "Deliverable", "FR"
     return "Feature", "FR"
+
+
+def _fallback_normalized_requirement(source_quote: str, category: str) -> str:
+    cleaned = re.sub(
+        r"^(?:and|but|aur|one more thing|here(?:'|’)s our current setup)\s*[:,]?\s*",
+        "",
+        source_quote.strip(),
+        flags=re.IGNORECASE,
+    ).strip()
+    cleaned = re.sub(
+        r"^(?:timeline|target launch date|launch date|budget|hosting|constraint)\s*:\s*",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    ).strip()
+    if category == "Date":
+        date_match = re.search(
+            r"\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|"
+            r"june?|july|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|"
+            r"nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:,?\s+\d{4})?\b|"
+            r"\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b|\b20\d{2}\b",
+            cleaned,
+            re.IGNORECASE,
+        )
+        value = date_match.group(0) if date_match else cleaned
+        label = "Target launch date" if date_match else "Timeline"
+        return f"{label}: {value}"
+    if category == "Constraint":
+        budget_value = re.search(
+            r"(?:[$₹]\s*[\d,]+(?:\.\d+)?|[\d,]+(?:\.\d+)?\s*(?:usd|inr|dollars?|rupees?))",
+            cleaned,
+            re.IGNORECASE,
+        )
+        if re.search(r"\b(?:budget|cost|price)\b", cleaned, re.IGNORECASE):
+            value = budget_value.group(0) if budget_value else cleaned
+            return f"Budget: {value}"
+        hosting_value = re.search(
+            r"\b(?:postgres(?:ql)?|mysql|mongodb|aws|azure|vercel|railway|netlify)\b",
+            cleaned,
+            re.IGNORECASE,
+        )
+        if re.search(r"\bhosting\b", cleaned, re.IGNORECASE):
+            value = hosting_value.group(0) if hosting_value else cleaned
+            return f"Hosting: {value}"
+        return f"Constraint: {cleaned}"
+    return cleaned or source_quote.strip()
 
 
 def _keep_questions_unconfirmed(response: AnalyzeResponse) -> AnalyzeResponse:
@@ -554,6 +614,7 @@ def _keep_questions_unconfirmed(response: AnalyzeResponse) -> AnalyzeResponse:
             UnclearItem(
                 id=item.id,
                 source_quote=item.source_quote,
+                normalized_requirement=item.normalized_requirement,
                 highlight_span=item.highlight_span,
                 vague_term="",
                 issue_type="Ambiguous",
@@ -687,11 +748,12 @@ def _sync_draft_brief(response: AnalyzeResponse) -> AnalyzeResponse:
     deliverables = [
         DeliverableCheck(
             id=item.id,
-            text=item.statement,
+            text=item.normalized_requirement,
             checked=True,
         )
         for item in response.confirmed
-        if item.category in {"Deliverable", "Feature"} and item.statement.strip()
+        if item.category in {"Deliverable", "Feature"}
+        and item.normalized_requirement.strip()
     ]
     tbc_fields = [
         f"{item.category}: {item.client_question}"
