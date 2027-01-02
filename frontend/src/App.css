@@ -100,7 +100,8 @@
   }
 
   [role="tabpanel"]:not([hidden]),
-  .analysis-result-card {
+  .analysis-result-card,
+  .matrix-page-enter {
     animation: brief-enter 220ms ease-out both;
   }
 

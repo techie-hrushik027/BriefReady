@@ -192,6 +192,7 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
             <RewritesQuestionsTab
               unclear={data.unclear}
               missing={data.missing}
+              analysisKey={data}
             />
           </div>
           <div

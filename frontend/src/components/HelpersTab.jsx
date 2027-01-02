@@ -129,6 +129,72 @@ const INTEGRATION_TERMS = [
   'crm',
 ]
 
+const MAKE_BUY_HEURISTICS = [
+  {
+    id: 'authentication',
+    name: 'Authentication / identity',
+    pattern: /\b(?:auth(?:entication|orization)?|login|log\s+in|sign[\s-]?in|oauth|sso|password)\b/i,
+    recommendation: 'Buy',
+    reason: 'Established identity providers reduce security and account-maintenance work.',
+  },
+  {
+    id: 'payments',
+    name: 'Payment processing',
+    pattern: /\b(?:payments?|checkout|billing|transactions?)\b/i,
+    recommendation: 'Buy',
+    reason: 'A payment provider handles sensitive transaction and compliance workflows.',
+  },
+  {
+    id: 'email',
+    name: 'Email delivery',
+    pattern: /\b(?:e-?mail|smtp|mail delivery)\b/i,
+    recommendation: 'Buy',
+    reason: 'A delivery service provides managed sending, retries, and deliverability.',
+  },
+  {
+    id: 'hosting',
+    name: 'Hosting / cloud infrastructure',
+    pattern: /\b(?:hosting|hosted|cloud server|deployment|infrastructure)\b/i,
+    recommendation: 'Buy',
+    reason: 'Managed hosting avoids building and maintaining commodity infrastructure.',
+  },
+  {
+    id: 'sms',
+    name: 'SMS delivery',
+    pattern: /\b(?:sms|text messages?|one[- ]time passwords?|otp)\b/i,
+    recommendation: 'Buy',
+    reason: 'An SMS provider manages carrier connections and message delivery.',
+  },
+  {
+    id: 'analytics',
+    name: 'Analytics service',
+    pattern: /\b(?:analytics|event tracking|usage metrics|product metrics)\b/i,
+    recommendation: 'Buy',
+    reason: 'An analytics service provides standard collection and reporting tools.',
+  },
+  {
+    id: 'database',
+    name: 'Database service',
+    pattern: /\b(?:database|databases|data storage|sql|postgres(?:ql)?|mysql|mongodb)\b/i,
+    recommendation: 'Buy',
+    reason: 'A managed database provides reliable storage, backups, and operational support.',
+  },
+  {
+    id: 'business-workflow',
+    name: 'Business logic / domain workflow',
+    pattern: /\b(?:business logic|business rules|domain[- ]specific|workflow|approvals?|pricing rules?|eligibility rules?|core competency)\b/i,
+    recommendation: 'Make',
+    reason: 'Keep differentiating business rules in-house so the team controls changes.',
+  },
+  {
+    id: 'custom-ui',
+    name: 'Custom UI / user experience',
+    pattern: /\b(?:(?:custom|unique)\s+(?:ui|interface|user interface)|user interface|interface design)\b/i,
+    recommendation: 'Make',
+    reason: 'A tailored interface should reflect the product’s specific users and workflow.',
+  },
+]
+
 function createAnswers() {
   return Object.fromEntries(MAKE_BUY_FACTORS.map(({ id }) => [id, null]))
 }
@@ -146,9 +212,7 @@ function createManualCounts() {
 }
 
 function createHelperState(data, resetKey) {
-  const makeVsBuy = Array.isArray(data.expert_helpers?.make_vs_buy)
-    ? data.expert_helpers.make_vs_buy
-    : []
+  const makeVsBuy = getAutomaticMakeBuyItems(data)
   return {
     data,
     resetKey,
@@ -266,14 +330,142 @@ function formatDecision(decision) {
 }
 
 function getComponentName(item, index) {
-  return item?.item || item?.requirement || `Component ${index + 1}`
+  return getConciseComponentName(
+    item?.item || item?.component || item?.requirement || item?.statement || item?.source_quote,
+    index,
+  )
+}
+
+function getConciseComponentName(text, index) {
+  const cleaned = String(text || '')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s:;,.-]+|[\s:;,.-]+$/g, '')
+    .replace(/^(?:people|users?|customers?|clients?)\s+(?:should|must|can|need to|are able to)\s+(?:be able to\s+)?/i, '')
+    .replace(/^(?:the\s+)?system\s+(?:should|must|can|shall|will)\s+/i, '')
+    .replace(/^(?:the\s+)?(?:application|platform)\s+(?:should|must|can|shall|will)\s+/i, '')
+    .replace(/^(?:should|must|can|shall|will|need to|be able to)\s+/i, '')
+    .replace(/^(?:create|build|develop|provide|support|enable|allow|manage|submit|track|view|send|process|record|maintain|use|integrate)\s+/i, '')
+    .replace(/^(?:a|an|the)\s+/i, '')
+    .replace(/[.!?].*$/, '')
+    .trim()
+  if (!cleaned) {
+    return `Component ${index + 1}`
+  }
+
+  const words = cleaned.match(/[A-Za-z0-9]+(?:['’][A-Za-z]+)?/g) || []
+  const titleWords = words.slice(0, 4)
+  if (titleWords.length === 1) {
+    titleWords.push('Component')
+  }
+  return titleWords
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')
+}
+
+function getRequirementComponentNames(text, index) {
+  const normalized = String(text || '')
+    .replace(/^(?:people|users?|customers?|clients?)\s+(?:should|must|can|need to|are able to)\s+(?:be able to\s+)?/i, '')
+    .replace(/^(?:the\s+)?system\s+(?:should|must|can|shall|will)\s+/i, '')
+    .replace(/^(?:the\s+)?(?:application|platform)\s+(?:should|must|can|shall|will)\s+/i, '')
+    .replace(/[.!?].*$/, '')
+  const parts = normalized.split(/\s*,\s*|\s+and\s+/i).filter(Boolean)
+  const names = parts
+    .map((part) =>
+      getConciseComponentName(
+        part.replace(/^(?:create|build|develop|provide|support|enable|allow|manage|submit|track|view|send|process|record|maintain|use|integrate)\s+/i, ''),
+        index,
+      ),
+    )
+    .filter((name) => name.split(' ').length >= 2)
+  return [...new Set(names.map((name) => name.toLowerCase()))].map((key) =>
+    names.find((name) => name.toLowerCase() === key),
+  )
+}
+
+function getAutomaticMakeBuyItems(data) {
+  const confirmed = Array.isArray(data.confirmed) ? data.confirmed : []
+  const helperItems = Array.isArray(data.expert_helpers?.make_vs_buy)
+    ? data.expert_helpers.make_vs_buy
+    : []
+  const requirements = confirmed.map((item, index) => ({
+    id: item.id || `confirmed-${index + 1}`,
+    component: item.component,
+    text: item.statement || item.source_quote || '',
+  }))
+  const confirmedText = new Set(
+    requirements.map(({ text }) => text.trim().toLowerCase()).filter(Boolean),
+  )
+  helperItems.forEach((item, index) => {
+    const text = item.requirement || item.item || ''
+    if (!text || !confirmedText.has(text.trim().toLowerCase())) {
+      requirements.push({
+        id: item.req_id || `helper-${index + 1}`,
+        component: item.item,
+        text,
+        fallbackRecommendation: item.recommendation,
+        fallbackReason: item.reason,
+      })
+    }
+  })
+
+  return requirements.flatMap((requirement, index) => {
+    const matches = MAKE_BUY_HEURISTICS.filter(({ pattern }) =>
+      pattern.test(requirement.text),
+    )
+    const inferred =
+      matches.length > 0
+        ? matches
+        : getRequirementComponentNames(
+            requirement.component || requirement.text,
+            index,
+          ).map((name, nameIndex) => ({
+              id: `project-specific-${nameIndex + 1}`,
+              name,
+              recommendation: 'Make',
+              reason:
+                'Keep project-specific behavior in-house so it can be tailored to the confirmed requirement.',
+            }))
+
+    return inferred.map((item, itemIndex) => ({
+      req_id: `${requirement.id}-${item.id}`,
+      item: item.name,
+      requirement: requirement.text,
+      recommendation:
+        item.recommendation || requirement.fallbackRecommendation || 'Make',
+      reason:
+        item.reason ||
+        requirement.fallbackReason ||
+        'Use the existing provider recommendation for this component.',
+      sourceIndex: index,
+      key: `${requirement.id}-${item.id}-${itemIndex}`,
+    }))
+  }).reduce((unique, item) => {
+    const existing = unique.find(
+      (entry) => entry.item.toLowerCase() === item.item.toLowerCase(),
+    )
+    if (!existing) {
+      unique.push(item)
+    } else if (
+      item.requirement &&
+      !existing.requirement.toLowerCase().includes(item.requirement.toLowerCase())
+    ) {
+      existing.requirement = `${existing.requirement}; ${item.requirement}`
+    }
+    return unique
+  }, [])
 }
 
 function HelpersTab({ data, resetKey }) {
   const [helperState, setHelperState] = useState(() =>
     createHelperState(data, resetKey),
   )
-  const [selectedComponentIndex, setSelectedComponentIndex] = useState(0)
+  const [makeBuyUi, setMakeBuyUi] = useState(() => ({
+    data,
+    resetKey,
+    selectedIndex: 0,
+    page: 1,
+    manualReviewOpen: true,
+  }))
   const [activeTab, setActiveTab] = useState('make-buy')
   const [copyState, setCopyState] = useState({ area: '', message: '' })
   const copyTimeout = useRef(null)
@@ -282,14 +474,19 @@ function HelpersTab({ data, resetKey }) {
     helperState.data === data && helperState.resetKey === resetKey
       ? helperState
       : createHelperState(data, resetKey)
+  const currentMakeBuyUi =
+    makeBuyUi.data === data && makeBuyUi.resetKey === resetKey
+      ? makeBuyUi
+      : { data, resetKey, selectedIndex: 0, page: 1, manualReviewOpen: true }
   const helpers = data.expert_helpers || {}
-  const makeVsBuy = Array.isArray(helpers.make_vs_buy) ? helpers.make_vs_buy : []
+  const makeVsBuy = getAutomaticMakeBuyItems(data)
   const confirmed = Array.isArray(data.confirmed) ? data.confirmed : []
   const roughFp = helpers.rough_fp || {}
   const selectedIndex = Math.min(
-    selectedComponentIndex,
+    currentMakeBuyUi.selectedIndex,
     Math.max(0, makeVsBuy.length - 1),
   )
+  const manualReviewOpen = currentMakeBuyUi.manualReviewOpen
   const selectedItem = makeVsBuy[selectedIndex]
   const componentName = getComponentName(selectedItem, selectedIndex)
   const evaluation = current.evaluations[selectedIndex] || createEvaluation()
@@ -298,6 +495,16 @@ function HelpersTab({ data, resetKey }) {
     ({ id }) => evaluation.answers[id] === 'Yes' || evaluation.answers[id] === 'No',
   )
   const makeBuyResult = answersComplete ? getMakeBuyResult(evaluation) : null
+  const makeBuyPageCount = Math.max(1, Math.ceil(makeVsBuy.length / 3))
+  const currentMakeBuyPage = Math.min(
+    currentMakeBuyUi.page,
+    makeBuyPageCount,
+  )
+  const makeBuyStartIndex = (currentMakeBuyPage - 1) * 3
+  const visibleMakeBuyItems = makeVsBuy.slice(
+    makeBuyStartIndex,
+    makeBuyStartIndex + 3,
+  )
   const estimatedCounts = estimateAutomaticCounts(confirmed)
   const automaticCounts = expandCountsByAverage(estimatedCounts)
   const automaticScores = GENERAL_SYSTEM_CHARACTERISTICS.map(() => 0)
@@ -313,6 +520,10 @@ function HelpersTab({ data, resetKey }) {
 
   function updateState(nextState) {
     setHelperState({ ...nextState, data, resetKey })
+  }
+
+  function updateMakeBuyUi(update) {
+    setMakeBuyUi({ ...currentMakeBuyUi, ...update, data, resetKey })
   }
 
   function updateEvaluation(index, update) {
@@ -384,23 +595,36 @@ function HelpersTab({ data, resetKey }) {
   }
 
   function copyMakeBuySummary() {
-    if (!selectedItem || !makeBuyResult) {
+    if (makeVsBuy.length === 0) {
       return ''
     }
-    return [
-      selectedItem.item,
-      `Recommendation: ${formatDecision(makeBuyResult.recommendation)}`,
-      `Final decision: ${formatDecision(makeBuyResult.finalDecision)}${evaluation.override ? ' (manual override)' : ''}`,
-      `Factor breakdown: ${makeBuyResult.makeCount} Make vs ${makeBuyResult.buyCount} Buy`,
-      `Decision-tree path: ${makeBuyResult.path.join(' -> ')}`,
-      ...MAKE_BUY_FACTORS.map(
-        ({ id, title, question }) =>
-          `${title}: ${question} Answer: ${evaluation.answers[id]}`,
-      ),
-      selectedItem.reason || '',
-    ]
-      .filter(Boolean)
-      .join('\n')
+    return makeVsBuy
+      .map((item, index) => {
+        const itemEvaluation =
+          current.evaluations[index] || createEvaluation()
+        const itemAnswersComplete = MAKE_BUY_FACTORS.every(
+          ({ id }) =>
+            itemEvaluation.answers[id] === 'Yes' ||
+            itemEvaluation.answers[id] === 'No',
+        )
+        const itemResult = itemAnswersComplete
+          ? getMakeBuyResult(itemEvaluation)
+          : null
+        return [
+          `Component: ${getComponentName(item, index)}`,
+          `Requirement: ${item.requirement || getComponentName(item, index)}`,
+          `Automatic recommendation: ${formatDecision(item.recommendation)}`,
+          `Reason: ${item.reason}`,
+          ...(itemResult
+            ? [
+                `Manual final decision: ${formatDecision(itemResult.finalDecision)}${itemEvaluation.override ? ' (manual override)' : ''}`,
+                `Factor votes: ${itemResult.makeCount} Make vs ${itemResult.buyCount} Buy`,
+                `Decision-tree path: ${itemResult.path.join(' -> ')}`,
+              ]
+            : []),
+        ].join('\n')
+      })
+      .join('\n\n')
   }
 
   function createFpText(result, counts, scores) {
@@ -532,170 +756,309 @@ function HelpersTab({ data, resetKey }) {
           <h4 className="font-display text-xl font-semibold text-canvas">
             MAKE-OR-BUY
           </h4>
-          {makeVsBuy.length > 1 && (
-            <label className="flex items-center gap-2 text-sm font-medium text-canvas">
-              Select component
-              <select
-                value={selectedIndex}
-                onChange={(event) => {
-                  setSelectedComponentIndex(Number(event.target.value))
-                }}
-                className="cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] bg-[#F5EFE2] px-4 py-2 text-sm text-canvas"
-              >
-                {makeVsBuy.map((item, index) => (
-                  <option key={item.req_id || index} value={index}>
-                    {getComponentName(item, index)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={makeVsBuy.length === 0}
+              onClick={() => copyText('make-buy', copyMakeBuySummary())}
+              className="relative z-10 cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-3 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {copyState.area === 'make-buy' && copyState.message === 'Copied!'
+                ? 'Copied!'
+                : 'Copy full summary'}
+            </button>
+            {makeVsBuy.length > 0 && (
+              <label className="flex items-center gap-2 text-sm font-medium text-canvas">
+                Select component
+                <select
+                  value={selectedIndex}
+                  onChange={(event) => {
+                    const index = Number(event.target.value)
+                    updateMakeBuyUi({
+                      selectedIndex: index,
+                      page: Math.floor(index / 3) + 1,
+                      manualReviewOpen: true,
+                    })
+                  }}
+                  className="max-w-[16rem] cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] bg-[#F5EFE2] px-3 py-2 text-sm text-canvas"
+                >
+                  {makeVsBuy.map((item, index) => (
+                    <option key={item.key} value={index}>
+                      {getComponentName(item, index)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
         </div>
         {makeVsBuy.length === 0 ? (
           <p className="rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4 text-base text-canvas/75">
-            No component recommendations were returned.
+            No confirmed requirements or component recommendations were returned.
           </p>
         ) : (
           <>
-            <p className="rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4 text-base leading-relaxed text-canvas">
-              <span className="micro-label text-canvas/70">
-                COMPONENT UNDER REVIEW
-              </span>
-              <span className="mt-2 block font-display text-lg font-semibold">
-                {componentName}
-              </span>
-            </p>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-semibold text-canvas">
-                FACTOR {evaluation.step + 1} OF {MAKE_BUY_FACTORS.length}
+            {copyState.area === 'make-buy' && copyState.message && (
+              <p role="status" aria-live="polite" className="text-sm text-canvas/75">
+                {copyState.message}
               </p>
-              <div
-                role="progressbar"
-                aria-label="Make-or-Buy evaluation progress"
-                aria-valuemin={1}
-                aria-valuemax={MAKE_BUY_FACTORS.length}
-                aria-valuenow={evaluation.step + 1}
-                className="h-2 w-full overflow-hidden rounded-full bg-[rgba(31,61,43,0.14)] sm:w-2/3"
-              >
-                <span
-                  className="block h-full rounded-full bg-accent transition-[width] duration-200"
-                  style={{
-                    width: `${((evaluation.step + 1) / MAKE_BUY_FACTORS.length) * 100}%`,
-                  }}
-                />
-              </div>
-            </div>
-
-            <article
-              key={`${selectedIndex}-${selectedFactor.id}`}
-              className="analysis-result-card interactive-card rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-6"
+            )}
+            <ul
+              key={currentMakeBuyPage}
+              className="matrix-page-enter space-y-3"
             >
-              <p className="micro-label text-canvas/70">
-                COMPONENT: {componentName}
-              </p>
-              <p className="micro-label text-canvas/70">
-                {selectedFactor.title}
-              </p>
-              <h5 className="mt-4 font-display text-xl font-semibold text-canvas">
-                {selectedFactor.question}
-              </h5>
-              <p className="mt-2 text-base leading-relaxed text-canvas/75">
-                Choose Yes or No based on the information available.
-              </p>
-              <div className="mt-6 flex flex-wrap gap-4">
-                {['Yes', 'No'].map((answer) => (
-                  <button
-                    key={answer}
-                    type="button"
-                    aria-pressed={evaluation.answers[selectedFactor.id] === answer}
-                    onClick={() => updateAnswer(selectedFactor.id, answer)}
-                    className={`cursor-pointer rounded-sm border px-6 py-4 text-base font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 ${
-                      evaluation.answers[selectedFactor.id] === answer
-                        ? 'border-accent bg-accent text-white'
-                        : 'border-[rgba(31,61,43,0.2)] bg-sand text-canvas hover:bg-[#F5EFE2]'
-                    }`}
+              {visibleMakeBuyItems.map((item, pageIndex) => {
+                const index = makeBuyStartIndex + pageIndex
+                const itemEvaluation =
+                  current.evaluations[index] || createEvaluation()
+                const itemIsComplete = MAKE_BUY_FACTORS.every(
+                  ({ id }) =>
+                    itemEvaluation.answers[id] === 'Yes' ||
+                    itemEvaluation.answers[id] === 'No',
+                )
+                const itemResult = itemIsComplete
+                  ? getMakeBuyResult(itemEvaluation)
+                  : null
+                return (
+                  <li
+                    key={item.key}
+                    className="interactive-card rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4"
                   >
-                    {answer}
-                  </button>
-                ))}
-              </div>
-            </article>
-
-            <div className="flex flex-wrap justify-between gap-4">
-              <button
-                type="button"
-                disabled={evaluation.step === 0}
-                onClick={() => moveMakeBuyStep(-1)}
-                className="cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                disabled={evaluation.answers[selectedFactor.id] === null}
-                onClick={() => moveMakeBuyStep(1)}
-                className="cursor-pointer rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {evaluation.step === MAKE_BUY_FACTORS.length - 1
-                  ? 'Show recommendation'
-                  : 'Next'}
-              </button>
-            </div>
-
-            {evaluation.completed && makeBuyResult && (
-              <section className="interactive-card space-y-4 rounded-sm border border-[rgba(31,61,43,0.14)] bg-sand p-4">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <h5 className="font-display text-xl font-semibold text-canvas">
-                    RECOMMENDATION: {formatDecision(makeBuyResult.recommendation)}
-                  </h5>
-                  <button
-                    type="button"
-                    onClick={() => copyText('make-buy', copyMakeBuySummary())}
-                    className="cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
-                  >
-                    Copy decision summary
-                  </button>
-                </div>
-                <p className="text-base font-semibold text-canvas">
-                  Component: {componentName}
-                </p>
-                {copyState.area === 'make-buy' && copyState.message && (
-                  <p role="status" aria-live="polite" className="text-base text-canvas/80">
-                    {copyState.message}
-                  </p>
-                )}
-                <p className="text-base font-semibold text-canvas">
-                  Final decision: {formatDecision(makeBuyResult.finalDecision)}
-                  {evaluation.override ? ' (manual override)' : ''}
-                </p>
-                <p className="text-sm text-canvas/75">
-                  Factor votes: {makeBuyResult.makeCount} Make vs {makeBuyResult.buyCount} Buy
-                </p>
-                <p className="break-words text-base leading-relaxed text-canvas/80">
-                  <span className="font-semibold">Decision-tree path:</span>{' '}
-                  {makeBuyResult.path.join(' → ')}
-                </p>
-                <details className="border-t border-[rgba(31,61,43,0.14)] pt-4">
-                  <summary className="cursor-pointer rounded-sm py-2 text-sm font-semibold text-canvas">
-                    Change decision manually
-                  </summary>
-                  <label className="mt-4 block space-y-2 text-sm font-medium text-canvas">
-                    Executive override
-                    <select
-                      value={evaluation.override}
-                      onChange={(event) =>
-                        updateEvaluation(selectedIndex, {
-                          override: event.target.value,
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="micro-label text-canvas/70">
+                          COMPONENT {index + 1}
+                        </p>
+                        <h5 className="mt-2 break-words font-display text-lg font-semibold text-canvas">
+                          {getComponentName(item, index)}
+                        </h5>
+                      </div>
+                      <span
+                        title={
+                          item.recommendation === 'Buy'
+                            ? 'Buy / use a third-party provider'
+                            : 'Make in-house'
+                        }
+                        aria-label={
+                          item.recommendation === 'Buy'
+                            ? 'BUY, use a third-party provider'
+                            : 'MAKE, build in-house'
+                        }
+                        className={`shrink-0 rounded-full border px-3 py-1 text-xs font-bold ${
+                          item.recommendation === 'Buy'
+                            ? 'border-accent bg-accent-hover text-white'
+                            : 'border-canvas bg-canvas text-sand'
+                        }`}
+                      >
+                        {item.recommendation === 'Buy' ? 'BUY' : 'MAKE'}
+                      </span>
+                    </div>
+                    <p className="mt-3 break-words text-sm leading-relaxed text-canvas/80">
+                      <span className="font-semibold">Requirement:</span>{' '}
+                      {item.requirement}
+                    </p>
+                    <p className="mt-2 break-words text-sm leading-relaxed text-canvas/75">
+                      {item.reason}
+                    </p>
+                    {itemResult && (
+                      <p className="mt-2 text-sm font-semibold text-canvas">
+                        Manual decision: {formatDecision(itemResult.finalDecision)}
+                        {itemEvaluation.override ? ' (override)' : ''}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateMakeBuyUi({
+                          selectedIndex: index,
+                          manualReviewOpen: true,
                         })
                       }
-                      className="w-full cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] bg-[#F5EFE2] px-4 py-2 text-base text-canvas"
+                      className="relative z-10 mt-3 cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-3 py-2 text-xs font-semibold text-canvas hover:bg-sand focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
                     >
-                      <option value="">Use recommendation</option>
-                      <option value="Make">Override to MAKE (In-House)</option>
-                      <option value="Buy">Override to BUY (Third-Party)</option>
-                    </select>
-                  </label>
-                </details>
+                      {selectedIndex === index ? 'Selected component' : 'Answer questions'}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+            {makeVsBuy.length > 3 && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p aria-live="polite" className="text-sm text-canvas/75">
+                  Showing {makeBuyStartIndex + 1}-
+                  {Math.min(makeBuyStartIndex + 3, makeVsBuy.length)} of{' '}
+                  {makeVsBuy.length}
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={currentMakeBuyPage === 1}
+                    onClick={() => {
+                      updateMakeBuyUi({
+                        page: currentMakeBuyPage - 1,
+                        manualReviewOpen: true,
+                      })
+                    }}
+                    className="relative z-10 cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-3 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    disabled={currentMakeBuyPage === makeBuyPageCount}
+                    onClick={() => {
+                      updateMakeBuyUi({
+                        page: currentMakeBuyPage + 1,
+                        manualReviewOpen: true,
+                      })
+                    }}
+                    className="relative z-10 cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-3 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+            {manualReviewOpen && selectedItem && (
+              <section className="analysis-result-card space-y-4 rounded-sm border border-[rgba(31,61,43,0.14)] bg-sand p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="micro-label text-canvas/70">
+                      MANUAL REVIEW
+                    </p>
+                    <h5 className="mt-2 break-words font-display text-lg font-semibold text-canvas">
+                      {componentName}
+                    </h5>
+                    <p className="mt-2 break-words text-sm leading-relaxed text-canvas/75">
+                      {selectedItem.requirement}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={makeVsBuy.length < 2}
+                    onClick={() => {
+                      const index = (selectedIndex + 1) % makeVsBuy.length
+                      updateMakeBuyUi({
+                        selectedIndex: index,
+                        page: Math.floor(index / 3) + 1,
+                        manualReviewOpen: true,
+                      })
+                    }}
+                    className="relative z-10 cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-3 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Next Component
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-canvas">
+                    FACTOR {evaluation.step + 1} OF {MAKE_BUY_FACTORS.length}
+                  </p>
+                  <div
+                    role="progressbar"
+                    aria-label="Make-or-Buy evaluation progress"
+                    aria-valuemin={1}
+                    aria-valuemax={MAKE_BUY_FACTORS.length}
+                    aria-valuenow={evaluation.step + 1}
+                    className="h-2 w-full overflow-hidden rounded-full bg-[rgba(31,61,43,0.14)] sm:w-2/3"
+                  >
+                    <span
+                      className="block h-full rounded-full bg-accent transition-[width] duration-200"
+                      style={{
+                        width: `${((evaluation.step + 1) / MAKE_BUY_FACTORS.length) * 100}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+                <article
+                  key={`${selectedIndex}-${selectedFactor.id}`}
+                  className="analysis-result-card rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4 sm:p-6"
+                >
+                  <p className="micro-label text-canvas/70">
+                    {selectedFactor.title}
+                  </p>
+                  <h6 className="mt-3 font-display text-lg font-semibold text-canvas">
+                    {selectedFactor.question}
+                  </h6>
+                  <div className="mt-4 flex flex-wrap gap-3">
+                    {['Yes', 'No'].map((answer) => (
+                      <button
+                        key={answer}
+                        type="button"
+                        aria-pressed={
+                          evaluation.answers[selectedFactor.id] === answer
+                        }
+                        onClick={() => updateAnswer(selectedFactor.id, answer)}
+                        className={`relative z-10 cursor-pointer rounded-sm border px-5 py-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 ${
+                          evaluation.answers[selectedFactor.id] === answer
+                            ? 'border-accent bg-accent text-white'
+                            : 'border-[rgba(31,61,43,0.2)] bg-sand text-canvas hover:bg-[#F5EFE2]'
+                        }`}
+                      >
+                        {answer}
+                      </button>
+                    ))}
+                  </div>
+                </article>
+                <div className="flex flex-wrap justify-between gap-3">
+                  <button
+                    type="button"
+                    disabled={evaluation.step === 0}
+                    onClick={() => moveMakeBuyStep(-1)}
+                    className="pointer-events-auto relative z-10 cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    disabled={evaluation.answers[selectedFactor.id] === null}
+                    onClick={() => moveMakeBuyStep(1)}
+                    className="pointer-events-auto relative z-10 cursor-pointer rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {evaluation.step === MAKE_BUY_FACTORS.length - 1
+                      ? 'Show recommendation'
+                      : 'Next'}
+                  </button>
+                </div>
+                {evaluation.completed && makeBuyResult && (
+                  <div className="space-y-3 border-t border-[rgba(31,61,43,0.14)] pt-4">
+                    <p className="font-display text-lg font-semibold text-canvas">
+                      Manual recommendation: {formatDecision(makeBuyResult.recommendation)}
+                    </p>
+                    <p className="text-sm font-semibold text-canvas">
+                      Final decision: {formatDecision(makeBuyResult.finalDecision)}
+                      {evaluation.override ? ' (manual override)' : ''}
+                    </p>
+                    <p className="text-sm text-canvas/75">
+                      Factor votes: {makeBuyResult.makeCount} Make vs{' '}
+                      {makeBuyResult.buyCount} Buy
+                    </p>
+                    <p className="break-words text-sm leading-relaxed text-canvas/80">
+                      <span className="font-semibold">Decision-tree path:</span>{' '}
+                      {makeBuyResult.path.join(' → ')}
+                    </p>
+                    <details className="border-t border-[rgba(31,61,43,0.14)] pt-3">
+                      <summary className="cursor-pointer rounded-sm py-2 text-sm font-semibold text-canvas">
+                        Change decision manually
+                      </summary>
+                      <label className="mt-3 block space-y-2 text-sm font-medium text-canvas">
+                        Executive override
+                        <select
+                          value={evaluation.override}
+                          onChange={(event) =>
+                            updateEvaluation(selectedIndex, {
+                              override: event.target.value,
+                            })
+                          }
+                          className="w-full cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] bg-[#F5EFE2] px-4 py-2 text-base text-canvas"
+                        >
+                          <option value="">Use recommendation</option>
+                          <option value="Make">Override to MAKE (In-House)</option>
+                          <option value="Buy">Override to BUY (Third-Party)</option>
+                        </select>
+                      </label>
+                    </details>
+                  </div>
+                )}
               </section>
             )}
           </>
@@ -738,6 +1101,44 @@ function HelpersTab({ data, resetKey }) {
           </button>
         </div>
 
+        <section className="interactive-card rounded-sm border border-[rgba(31,61,43,0.14)] bg-sand p-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h5 className="font-display text-lg font-semibold text-canvas">
+              AUTOMATIC FP SUMMARY
+            </h5>
+            <button
+              type="button"
+              onClick={() => copyText('auto-fp', autoText)}
+              className="relative z-10 cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+            >
+              Copy estimate
+            </button>
+          </div>
+          {copyState.area === 'auto-fp' && copyState.message && (
+            <p role="status" aria-live="polite" className="mt-4 text-base text-canvas/80">
+              {copyState.message}
+            </p>
+          )}
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <p className="text-base text-canvas">
+              UFP: <strong>{automaticResult.ufp}</strong>
+            </p>
+            <p className="text-base text-canvas">
+              sum(fi): <strong>{automaticResult.sumFi}</strong>
+            </p>
+            <p className="text-base text-canvas">
+              CAF: <strong>{automaticResult.caf.toFixed(2)}</strong>
+            </p>
+            <p className="text-base font-semibold text-canvas">
+              Final FP: <strong>{automaticResult.fp.toFixed(2)}</strong>
+            </p>
+          </div>
+          <p className="mt-3 text-sm leading-relaxed text-canvas/75">
+            Final FP = UFP × CAF. Counts use Average weights and CAF 0.65 until
+            the manual factors are reviewed.
+          </p>
+        </section>
+
         {!current.manualMode ? (
           <div className="space-y-4">
             <p className="rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4 text-base leading-relaxed text-canvas/80">
@@ -758,43 +1159,6 @@ function HelpersTab({ data, resetKey }) {
                   <p className="text-sm text-canvas/70">estimated count</p>
                 </div>
               ))}
-            </div>
-            <div className="interactive-card rounded-sm border border-[rgba(31,61,43,0.14)] bg-sand p-4">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <h5 className="font-display text-lg font-semibold text-canvas">
-                  AUTOMATIC FP SUMMARY
-                </h5>
-                <button
-                  type="button"
-                  onClick={() => copyText('auto-fp', autoText)}
-                  className="cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
-                >
-                  Copy estimate
-                </button>
-              </div>
-              {copyState.area === 'auto-fp' && copyState.message && (
-                <p role="status" aria-live="polite" className="mt-4 text-base text-canvas/80">
-                  {copyState.message}
-                </p>
-              )}
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <p className="text-base text-canvas">
-                  UFP: <strong>{automaticResult.ufp}</strong>
-                </p>
-                <p className="text-base text-canvas">
-                  sum(fi): <strong>{automaticResult.sumFi}</strong>
-                </p>
-                <p className="text-base text-canvas">
-                  CAF: <strong>{automaticResult.caf.toFixed(2)}</strong>
-                </p>
-                <p className="text-base font-semibold text-canvas">
-                  Final FP: <strong>{automaticResult.fp.toFixed(2)}</strong>
-                </p>
-              </div>
-              <p className="mt-4 text-sm leading-relaxed text-canvas/75">
-                Final FP = UFP × CAF. Counts use Average weights and CAF 0.65
-                until the manual factors are reviewed.
-              </p>
             </div>
           </div>
         ) : (
@@ -1045,7 +1409,7 @@ function HelpersTab({ data, resetKey }) {
                 type="button"
                 disabled={current.manualStep === 0 && current.gscStep === 0}
                 onClick={() => moveManualStep(-1)}
-                className="cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] disabled:cursor-not-allowed disabled:opacity-50"
+                className="pointer-events-auto relative z-10 cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {current.manualStep === 1 && current.gscStep > 0
                   ? 'Previous factor'
@@ -1055,7 +1419,7 @@ function HelpersTab({ data, resetKey }) {
                 <button
                   type="button"
                   onClick={() => moveManualStep(1)}
-                  className="cursor-pointer rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+                  className="pointer-events-auto relative z-10 cursor-pointer rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
                 >
                   {current.manualStep === 1 &&
                   current.gscStep === GENERAL_SYSTEM_CHARACTERISTICS.length - 1

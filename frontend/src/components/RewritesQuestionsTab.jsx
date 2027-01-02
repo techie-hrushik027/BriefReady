@@ -14,8 +14,9 @@ const PRIORITY_LABELS = {
   P2: 'Nice-to-have',
 }
 
-function RewritesQuestionsTab({ unclear, missing }) {
+function RewritesQuestionsTab({ unclear, missing, analysisKey }) {
   const [copyMessage, setCopyMessage] = useState('')
+  const [pagination, setPagination] = useState({ analysisKey, page: 1 })
   const copyTimeout = useRef(null)
   const rewriteItems = Array.isArray(unclear) ? unclear : []
   const questionItems = Array.isArray(missing) ? missing : []
@@ -39,6 +40,14 @@ function RewritesQuestionsTab({ unclear, missing }) {
     (count, { items }) => count + items.length,
     0,
   )
+  const pageCount = Math.max(1, Math.ceil(rewriteItems.length / 3))
+  const currentPage = pagination.analysisKey === analysisKey
+    ? Math.min(pagination.page, pageCount)
+    : 1
+  const startIndex = (currentPage - 1) * 3
+  const visibleRewrites = rewriteItems.slice(startIndex, startIndex + 3)
+  const rangeStart = rewriteItems.length > 0 ? startIndex + 1 : 0
+  const rangeEnd = Math.min(startIndex + 3, rewriteItems.length)
 
   useEffect(
     () => () => {
@@ -102,8 +111,9 @@ function RewritesQuestionsTab({ unclear, missing }) {
             No suggested rewrites were returned.
           </p>
         ) : (
-          <ul className="space-y-4">
-            {rewriteItems.map((item, index) => {
+          <ul key={`${currentPage}-${rewriteItems.length}`} className="matrix-page-enter space-y-4">
+            {visibleRewrites.map((item, pageIndex) => {
+              const index = startIndex + pageIndex
               const rewrite = String(item.suggested_rewrite || '').replace(
                 /^Suggested - not fact:\s*/i,
                 '',
@@ -147,6 +157,31 @@ function RewritesQuestionsTab({ unclear, missing }) {
               )
             })}
           </ul>
+        )}
+        {rewriteItems.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p aria-live="polite" className="text-sm text-canvas/75">
+              Showing {rangeStart}-{rangeEnd} of {rewriteItems.length}
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={currentPage === 1}
+                onClick={() => setPagination({ analysisKey, page: currentPage - 1 })}
+                className="relative z-10 cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-3 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={currentPage === pageCount}
+                onClick={() => setPagination({ analysisKey, page: currentPage + 1 })}
+                className="relative z-10 cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-3 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
+          </div>
         )}
       </section>
 

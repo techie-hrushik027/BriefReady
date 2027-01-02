@@ -158,9 +158,14 @@ function ExtractedStatementSummary({ confirmed, unclear, missing }) {
         STATEMENTS AND OPEN DECISIONS
       </h3>
       <p className="mt-4 break-words text-base leading-relaxed text-canvas">
-        <strong>{statementCount} statements extracted:</strong>{' '}
-        {confirmed.length} confirmed, {unclear.length} need clarification.
-        {' '}<strong>{missing.length} decisions remain open.</strong>
+        <strong>
+          {statementCount} {statementCount === 1 ? 'statement' : 'statements'} extracted:
+        </strong>{' '}
+        {confirmed.length} confirmed, {unclear.length}{' '}
+        {unclear.length === 1 ? 'needs' : 'need'} clarification.
+        {' '}<strong>
+          {missing.length} {missing.length === 1 ? 'decision remains' : 'decisions remain'} open.
+        </strong>
       </p>
       <details className="mt-4 border-t border-[rgba(31,61,43,0.14)] pt-4">
         <summary className="cursor-pointer rounded-sm py-2 text-sm font-semibold text-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
@@ -355,6 +360,7 @@ function ConfirmedMatrixTab({ data }) {
   const unclear = Array.isArray(data?.unclear) ? data.unclear : []
   const missing = Array.isArray(data?.missing) ? data.missing : []
   const [activeTab, setActiveTab] = useState('confirmed')
+  const [activePage, setActivePage] = useState(1)
   const tabRefs = useRef([])
   const counts = {
     confirmed: confirmed.length,
@@ -365,6 +371,18 @@ function ConfirmedMatrixTab({ data }) {
     confirmed,
     unclear,
     missing,
+  }
+  const activeItems = tabItems[activeTab]
+  const pageCount = Math.max(1, Math.ceil(activeItems.length / 3))
+  const page = Math.min(activePage, pageCount)
+  const pageStartIndex = (page - 1) * 3
+  const visibleItems = activeItems.slice(pageStartIndex, pageStartIndex + 3)
+  const rangeStart = activeItems.length > 0 ? pageStartIndex + 1 : 0
+  const rangeEnd = Math.min(pageStartIndex + 3, activeItems.length)
+
+  function selectTab(tabId) {
+    setActiveTab(tabId)
+    setActivePage(1)
   }
 
   function handleTabKeyDown(event, currentIndex) {
@@ -381,7 +399,7 @@ function ConfirmedMatrixTab({ data }) {
       return
     }
     event.preventDefault()
-    setActiveTab(REQUIREMENT_TABS[nextIndex].id)
+    selectTab(REQUIREMENT_TABS[nextIndex].id)
     tabRefs.current[nextIndex]?.focus()
   }
 
@@ -410,7 +428,7 @@ function ConfirmedMatrixTab({ data }) {
             aria-selected={activeTab === tab.id}
             aria-controls={`requirement-panel-${tab.id}`}
             tabIndex={activeTab === tab.id ? 0 : -1}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => selectTab(tab.id)}
             onKeyDown={(event) => handleTabKeyDown(event, index)}
             className={`relative z-10 w-full min-w-0 cursor-pointer rounded-full border px-3 py-2 text-center text-xs font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 sm:w-auto sm:px-4 sm:text-sm ${
               activeTab === tab.id
@@ -433,23 +451,61 @@ function ConfirmedMatrixTab({ data }) {
           hidden={activeTab !== tab.id}
           className="min-w-0 space-y-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
         >
-          {tabItems[tab.id].length === 0 ? (
-            <p className="rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4 text-base leading-relaxed text-canvas/75">
-              No {tab.id === 'missing' ? 'missing decisions' : tab.id + ' items'} were returned.
-            </p>
-          ) : (
-            <ul className="min-w-0 space-y-4">
-              {tabItems[tab.id].map((item, index) =>
-                tab.id === 'confirmed' ? (
-                  <ConfirmedCard key={item.id || `confirmed-${index}`} item={item} />
-                ) : tab.id === 'unclear' ? (
-                  <UnclearCard key={item.id || `unclear-${index}`} item={item} />
-                ) : (
-                  <MissingCard key={item.id || `missing-${index}`} item={item} />
-                ),
-              )}
-            </ul>
-          )}
+          {tab.id === activeTab &&
+            (activeItems.length === 0 ? (
+              <p className="rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4 text-base leading-relaxed text-canvas/75">
+                No {tab.id === 'missing' ? 'missing decisions' : tab.id + ' items'} were returned.
+              </p>
+            ) : (
+              <>
+                <ul
+                  key={`${tab.id}-${page}`}
+                  className="matrix-page-enter min-w-0 space-y-4"
+                >
+                  {visibleItems.map((item, index) =>
+                    tab.id === 'confirmed' ? (
+                      <ConfirmedCard
+                        key={item.id || `confirmed-${pageStartIndex + index}`}
+                        item={item}
+                      />
+                    ) : tab.id === 'unclear' ? (
+                      <UnclearCard
+                        key={item.id || `unclear-${pageStartIndex + index}`}
+                        item={item}
+                      />
+                    ) : (
+                      <MissingCard
+                        key={item.id || `missing-${pageStartIndex + index}`}
+                        item={item}
+                      />
+                    ),
+                  )}
+                </ul>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p aria-live="polite" className="text-sm text-canvas/75">
+                    Showing {rangeStart}-{rangeEnd} of {activeItems.length}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={page === 1}
+                      onClick={() => setActivePage(page - 1)}
+                      className="relative z-10 cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-3 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      disabled={page === pageCount}
+                      onClick={() => setActivePage(page + 1)}
+                      className="relative z-10 cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-3 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              </>
+            ))}
         </section>
       ))}
     </div>

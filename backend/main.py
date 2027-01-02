@@ -91,6 +91,7 @@ Apply one consistent extraction policy:
 - Classify each extracted item as Deliverable, Feature, Constraint, Date, or Responsibility.
 - Create one item per independently testable behavior or decision. Keep clauses together when they describe one behavior. Do not split one behavior into paraphrased fragments or duplicate it across lists.
 - Copy source_quote exactly from raw_text. Set a confirmed item's statement to exactly the same text as source_quote. Do not rewrite or summarize it.
+- Automatically correct spelling, typos, and grammar in all system-generated text fields, including summary, why_unclear, clarification_needed, suggested_rewrite, client_question, and reason. Never correct, rewrite, normalize, or otherwise alter raw_text or source_quote. A confirmed item's statement must remain an exact copy of its source_quote.
 - A source quote phrased as a question is not a confirmed requirement. Put it in unclear and explain that the requested behavior is not confirmed. Do not convert a question into an asserted commitment.
 - Mark an item unclear only when its wording contains a genuinely vague or unverifiable term, an open question, explicit uncertainty, or a real conflict. Do not call a concrete feature "Incomplete" merely because the client has not supplied extra acceptance criteria.
 - A concrete, declarative, actionable feature that passes Quote-Lock and contains no vague term or uncertainty marker must be confirmed with certainty_factor at least 0.80.
@@ -172,7 +173,8 @@ def _generate_response(
                     model_name="gemini-3.5-flash-lite",
                     system_instruction=_system_prompt(retrieved_rules),
                     generation_config={
-                        "temperature": 0.0,
+                        "temperature": 0,
+                        "top_p": 1,
                         "response_mime_type": "application/json",
                         "response_schema": _gemini_response_schema(),
                     },
