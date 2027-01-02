@@ -40,7 +40,12 @@ function ResultsSkeleton() {
   )
 }
 
-function ResultsWorkspace({ data, isLoading = false, error = '' }) {
+function ResultsWorkspace({
+  data,
+  isLoading = false,
+  error = '',
+  onMajorAction = () => {},
+}) {
   const [activeTab, setActiveTab] = useState('requirements')
   const [helpersResetKey, setHelpersResetKey] = useState(0)
   const [isTermGuideOpen, setIsTermGuideOpen] = useState(false)
@@ -49,6 +54,13 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
     data !== null &&
     typeof data === 'object' &&
     !Array.isArray(data)
+
+  function selectTab(tabId) {
+    if (tabId !== activeTab) {
+      onMajorAction()
+      setActiveTab(tabId)
+    }
+  }
 
   function handleTabKeyDown(event, currentIndex) {
     let nextIndex
@@ -65,7 +77,7 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
     }
 
     event.preventDefault()
-    setActiveTab(TABS[nextIndex].id)
+    selectTab(TABS[nextIndex].id)
     tabRefs.current[nextIndex]?.focus()
   }
 
@@ -145,7 +157,7 @@ function ResultsWorkspace({ data, isLoading = false, error = '' }) {
                 aria-selected={activeTab === tab.id}
                 aria-controls={`panel-${tab.id}`}
                 tabIndex={activeTab === tab.id ? 0 : -1}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => selectTab(tab.id)}
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
                 className={`relative z-10 w-full min-w-0 cursor-pointer border-b-2 px-2 py-3 text-center text-xs font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-[-2px] sm:w-auto sm:px-4 sm:py-4 sm:text-sm ${
                   activeTab === tab.id

@@ -76,6 +76,32 @@ function EditableBriefTab({ data, onResetHelpers = () => {} }) {
     ].join('\n')
   }
 
+  function createPlainText() {
+    const removeMarkdownFormatting = (value) =>
+      String(value || '')
+        .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+        .replace(/\*\*(.*?)\*\*/g, '$1')
+        .replace(/__(.*?)__/g, '$1')
+        .replace(/~~(.*?)~~/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        .trim()
+    const selectedDeliverables = deliverables
+      .filter((_, index) => current.checked[index])
+      .map((item) => removeMarkdownFormatting(item.text))
+    const openDecisions = tbcFields.map(removeMarkdownFormatting)
+
+    return [
+      'Project brief',
+      '',
+      'Selected deliverables',
+      ...(selectedDeliverables.length ? selectedDeliverables : ['None selected.']),
+      '',
+      'Open decisions',
+      ...(openDecisions.length ? openDecisions : ['None.']),
+    ].join('\n')
+  }
+
   async function copyMarkdown() {
     if (!navigator.clipboard?.writeText) {
       showNotice('Clipboard access is unavailable in this browser.')
@@ -83,6 +109,19 @@ function EditableBriefTab({ data, onResetHelpers = () => {} }) {
     }
     try {
       await navigator.clipboard.writeText(createMarkdown())
+      showNotice('Copied!', true)
+    } catch {
+      showNotice('Could not access the clipboard. Select and copy the brief.')
+    }
+  }
+
+  async function copyPlainText() {
+    if (!navigator.clipboard?.writeText) {
+      showNotice('Clipboard access is unavailable in this browser.')
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(createPlainText())
       showNotice('Copied!', true)
     } catch {
       showNotice('Could not access the clipboard. Select and copy the brief.')
@@ -137,6 +176,13 @@ function EditableBriefTab({ data, onResetHelpers = () => {} }) {
               className="cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
             >
               Copy as Markdown
+            </button>
+            <button
+              type="button"
+              onClick={copyPlainText}
+              className="cursor-pointer rounded-sm border border-[rgba(31,61,43,0.2)] px-4 py-2 text-sm font-semibold text-canvas hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+            >
+              Copy as text
             </button>
             <button
               type="button"

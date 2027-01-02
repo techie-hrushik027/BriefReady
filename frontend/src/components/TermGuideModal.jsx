@@ -301,14 +301,14 @@ function TermGuideModal({ onClose }) {
         event.preventDefault()
         onClose()
       }}
-      className="m-auto max-h-[85vh] w-[min(92vw,56rem)] max-w-none overflow-y-auto rounded-md border border-[#D6C6A8] bg-sand p-0 text-canvas backdrop:bg-canvas/85"
+      className="m-auto max-h-[88vh] w-[min(94vw,60rem)] max-w-none overflow-y-auto rounded-md border border-[#D6C6A8] bg-sand p-0 text-canvas backdrop:bg-canvas/85"
     >
-      <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[#D6C6A8] bg-sand px-4 py-4 sm:px-6">
+      <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[#D6C6A8] bg-sand px-3 py-3 sm:px-5 sm:py-4">
         <div>
           <p className="micro-label text-canvas/70">PLAIN-LANGUAGE GLOSSARY</p>
           <h2
             id="term-guide-heading"
-            className="mt-2 font-display text-2xl font-semibold"
+            className="term-guide-heading mt-2 font-display text-2xl font-semibold"
           >
             TERM GUIDE
           </h2>
@@ -322,17 +322,17 @@ function TermGuideModal({ onClose }) {
           Close
         </button>
       </div>
-      <div className="space-y-4 px-4 py-4 sm:px-6 sm:py-6">
-        <p className="text-base leading-relaxed text-canvas/85">
+      <div className="space-y-4 px-3 py-3 sm:px-5 sm:py-4">
+        <p className="term-guide-copy text-base leading-relaxed text-canvas/85">
           Use this guide to understand the labels in each tab. Estimates and
           suggested wording are aids for review, not client approval.
         </p>
         {SECTIONS.map(({ title, terms }) => (
           <details
             key={title}
-            className="rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-4"
+            className="rounded-sm border border-[rgba(31,61,43,0.14)] bg-[#F5EFE2] p-3 sm:p-4"
           >
-            <summary className="cursor-pointer font-display text-lg font-semibold text-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+            <summary className="term-guide-heading cursor-pointer font-display text-lg font-semibold text-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
               {title}
             </summary>
             <dl className="mt-4 space-y-4">
@@ -341,13 +341,13 @@ function TermGuideModal({ onClose }) {
                   key={term}
                   className="border-t border-[rgba(31,61,43,0.14)] pt-4"
                 >
-                  <dt className="text-sm font-bold uppercase tracking-[0.08em] text-canvas">
+                  <dt className="term-guide-heading text-sm font-bold uppercase tracking-[0.08em] text-canvas">
                     {term}
                   </dt>
-                  <dd className="mt-2 text-base leading-relaxed text-canvas/85">
+                  <dd className="term-guide-copy mt-2 text-base leading-relaxed text-canvas/85">
                     {description}
                   </dd>
-                  <dd className="mt-2 text-sm leading-relaxed text-canvas/75">
+                  <dd className="term-guide-copy mt-2 text-sm leading-relaxed text-canvas/75">
                     <span className="font-semibold">Example:</span> {example}
                   </dd>
                 </div>

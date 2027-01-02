@@ -77,9 +77,29 @@ function App() {
   const [currentView, setCurrentView] = useState('brief')
   const [activePolicy, setActivePolicy] = useState(null)
   const [isHowItWorksOpen, setIsHowItWorksOpen] = useState(false)
+  const [actionProgress, setActionProgress] = useState({
+    active: false,
+    sequence: 0,
+  })
+  const actionProgressTimeoutRef = useRef(null)
   const howItWorksRef = useRef(null)
   const lastScrollYRef = useRef(0)
   const closePolicy = useCallback(() => setActivePolicy(null), [])
+  const triggerActionProgress = useCallback(() => {
+    window.clearTimeout(actionProgressTimeoutRef.current)
+    setActionProgress((current) => ({
+      active: true,
+      sequence: current.sequence + 1,
+    }))
+    actionProgressTimeoutRef.current = window.setTimeout(() => {
+      setActionProgress((current) => ({ ...current, active: false }))
+    }, 320)
+  }, [])
+
+  useEffect(
+    () => () => window.clearTimeout(actionProgressTimeoutRef.current),
+    [],
+  )
 
   useEffect(() => {
     if (!isHowItWorksOpen) {
@@ -113,6 +133,7 @@ function App() {
 
   async function handleAnalyze(event) {
     event.preventDefault()
+    triggerActionProgress()
     setIsHowItWorksOpen(false)
     setError('')
     setAnalysis(null)
@@ -150,16 +171,58 @@ function App() {
     setCurrentView('brief')
   }
 
+  function toggleHowItWorks() {
+    triggerActionProgress()
+    setIsHowItWorksOpen((isOpen) => !isOpen)
+  }
+
+  function closeHowItWorks() {
+    triggerActionProgress()
+    setIsHowItWorksOpen(false)
+  }
+
   return (
     <div className="min-h-screen bg-transparent text-sand">
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none fixed left-0 top-0 z-[100] h-1 w-full overflow-hidden transition-opacity duration-100 ${
+          actionProgress.active ? 'opacity-100' : 'opacity-0'
+        }`}
+      >
+        <div
+          key={actionProgress.sequence}
+          className={`action-progress-fill h-full w-[32%] bg-[#8B5CF6] ${
+            actionProgress.active ? 'action-progress-running' : ''
+          }`}
+        />
+      </div>
       <header className="border-b border-divider bg-canvas">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-sm border border-sand-border bg-sand font-display text-sm font-bold text-canvas">
-              BR
-            </div>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 48 48"
+              className="size-11 shrink-0"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <rect x="2" y="2" width="44" height="44" rx="12" fill="#E8DCC4" />
+              <path
+                d="M10 16h7v6h-4v5h-3v-5h4v-3h-4v-3Zm12 0h7v6h-4v5h-3v-5h4v-3h-4v-3Z"
+                fill="#1F3D2B"
+              />
+              <path
+                d="M29 28v-2.5a5 5 0 0 1 10 0V28"
+                stroke="#1F3D2B"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+              <rect x="27" y="27" width="14" height="12" rx="3" fill="#8B5CF6" />
+              <circle cx="34" cy="32" r="1.5" fill="#E8DCC4" />
+              <path d="M34 33.5v2" stroke="#E8DCC4" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
             <div>
-              <p className="font-display text-base font-semibold text-sand">
+              <p className="font-display text-lg font-semibold tracking-[0.025em] text-sand sm:text-xl">
                 BriefReady
               </p>
               <p className="text-xs text-sand-muted">
@@ -184,7 +247,7 @@ function App() {
               aria-controls="how-it-works"
               onClick={(event) => {
                 event.preventDefault()
-                setIsHowItWorksOpen((isOpen) => !isOpen)
+                toggleHowItWorks()
               }}
               className="rounded-full border border-divider px-3 py-1.5 text-sand-muted transition-colors hover:border-sand-border hover:text-sand focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
             >
@@ -213,9 +276,9 @@ function App() {
         </p>
         <h1
           id="hero-heading"
-          className="mx-auto mt-5 max-w-2xl font-display text-4xl leading-tight tracking-tight text-sand sm:text-5xl"
+          className="mx-auto mt-5 max-w-4xl text-balance font-display text-4xl leading-[1.12] tracking-[0.04em] text-sand sm:text-5xl"
         >
-          Turn messy requests into quote-locked briefs.
+          TURN MESSY REQUESTS INTO QUOTE-LOCKED BRIEFS.
         </h1>
         <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-sand-muted sm:text-base">
           BriefReady turns informal client requests into quote-locked briefs
@@ -235,7 +298,7 @@ function App() {
             aria-controls="how-it-works"
             onClick={(event) => {
               event.preventDefault()
-              setIsHowItWorksOpen((isOpen) => !isOpen)
+              toggleHowItWorks()
             }}
             className="rounded-sm border border-sand-border px-4 py-2.5 text-sm font-medium text-sand transition-colors hover:border-sand hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
           >
@@ -255,7 +318,7 @@ function App() {
       <HowItWorksSection
         isOpen={isHowItWorksOpen}
         sectionRef={howItWorksRef}
-        onClose={() => setIsHowItWorksOpen(false)}
+        onClose={closeHowItWorks}
       />
 
       <main
@@ -277,6 +340,7 @@ function App() {
               onSubmit={handleAnalyze}
               onReset={handleReset}
               isLoading={isLoading}
+              onMajorAction={triggerActionProgress}
             />
             {analysis && (
               <div className="flex justify-center">
@@ -324,6 +388,7 @@ function App() {
               data={analysis}
               isLoading={isLoading}
               error={error}
+              onMajorAction={triggerActionProgress}
             />
           </section>
         )}

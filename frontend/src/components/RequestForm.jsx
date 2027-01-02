@@ -99,6 +99,7 @@ function RequestForm({
   onSubmit,
   onReset,
   isLoading,
+  onMajorAction = () => {},
 }) {
   const submitGuard = useRef(false)
   const [selectedSampleIndex, setSelectedSampleIndex] = useState(0)
@@ -163,7 +164,10 @@ function RequestForm({
           </label>
           <button
             type="button"
-            onClick={() => setRawText(SAMPLE_BRIEFS[selectedSampleIndex].text)}
+            onClick={() => {
+              setRawText(SAMPLE_BRIEFS[selectedSampleIndex].text)
+              onMajorAction()
+            }}
             disabled={loading}
             className="rounded-sm border border-[#D6C6A8] px-3 py-2 text-xs font-medium text-canvas transition-colors hover:bg-[#F5EFE2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed"
           >
