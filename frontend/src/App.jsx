@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import HowItWorksSection from './components/HowItWorksSection.jsx'
 import OriginalRequestPanel from './components/OriginalRequestPanel.jsx'
 import RequestForm from './components/RequestForm.jsx'
 import ResultsWorkspace from './components/ResultsWorkspace.jsx'
@@ -37,6 +38,11 @@ function PolicyDialog({ title, children, onClose }) {
       onCancel={(event) => {
         event.preventDefault()
         onClose()
+      }}
+      onClick={(event) => {
+        if (event.target === dialogRef.current) {
+          onClose()
+        }
       }}
       className="m-auto max-h-[85vh] w-[min(92vw,40rem)] max-w-none overflow-y-auto rounded-md border border-[#D6C6A8] bg-sand p-0 text-canvas backdrop:bg-canvas/85"
     >
@@ -190,7 +196,6 @@ function App() {
           </a>
         </div>
         <ul
-          id="how-it-works"
           aria-label="Engineering safeguards"
           className="mx-auto mt-8 flex max-w-3xl list-none flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-divider pt-5 text-xs text-sand-muted"
         >
@@ -199,6 +204,8 @@ function App() {
           <li>Stateless API</li>
         </ul>
       </section>
+
+      <HowItWorksSection />
 
       <main
         id="workspace"
@@ -292,12 +299,14 @@ function App() {
           >
             Terms of Service
           </button>
-          <a
-            href="mailto:kaprehrushikeshwork@gmail.com"
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setActivePolicy('contact')}
             className="underline decoration-sand-muted/50 underline-offset-4 transition-colors hover:text-sand focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
           >
             Contact
-          </a>
+          </button>
         </nav>
       </footer>
 
@@ -307,15 +316,15 @@ function App() {
           onClose={closePolicy}
         >
           <p>
-            Sensitive details detected by the browser redaction step are
-            replaced before analysis. The original-to-placeholder map stays in
-            browser memory and is not sent with the request.
+            BriefReady uses a stateless session with no database or localStorage.
+            Regex-based redaction masks detected emails, phone numbers, and API
+            keys in your browser before analysis. The original-to-placeholder
+            map stays in browser memory for local unmasking.
           </p>
           <p>
             The redacted request and selected roles are sent to the configured
-            analysis service. BriefReady does not save a server-side session.
-            Review the configured provider terms before submitting confidential
-            information.
+            analysis service. Review the configured provider terms before
+            submitting confidential information.
           </p>
         </PolicyDialog>
       )}
@@ -326,13 +335,31 @@ function App() {
           onClose={closePolicy}
         >
           <p>
-            BriefReady produces a working draft from the supplied request.
-            Review every extracted quote and requirement before using the brief.
+            BriefReady is a hackathon prototype that produces a working draft
+            from the supplied request. A person must review every extracted
+            quote and requirement before using the brief for project scoping or
+            billing.
           </p>
           <p>
-            Suggested rewrites, estimates, and helper notes are not confirmed
+            AI rewrites are labeled "Suggested - not fact" and are not confirmed
             client commitments. Confirm scope, dates, costs, and acceptance
             criteria with the relevant people before acting on them.
+          </p>
+        </PolicyDialog>
+      )}
+
+      {activePolicy === 'contact' && (
+        <PolicyDialog title="Contact BriefReady" onClose={closePolicy}>
+          <p>
+            BriefReady by Team Novice Crew. For this hackathon demo, contact
+            the team at{' '}
+            <a
+              href="mailto:kaprehrushikeshwork@gmail.com"
+              className="font-semibold text-canvas underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              kaprehrushikeshwork@gmail.com
+            </a>
+            .
           </p>
         </PolicyDialog>
       )}
